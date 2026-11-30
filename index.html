@@ -82,7 +82,7 @@
         <div class="info">
             <span id="current-poi" class="poi-title">Текущая: —</span>
         </div>
-        <div class="version-tag">Версия V12 (Обновлено: 27.11.2026)</div>
+        <div class="version-tag">Версия V13 (Точка 27, проверка GPS)</div>
     </div>
 </div>
 
@@ -118,9 +118,10 @@
         { num: "24", name: "Александровская улица", lat: 59.909975, lng: 29.774892, audioFile: "24 остановка Владимирская улица.mp3" },
         { num: "25", name: "Ломоносов – Владимирская улица", lat: 59.910435, lng: 29.769417, audioFile: "25 остановка Межрайонная Ломоносовская больница.mp3" },
         { num: "26", name: "Ломоносовская межрайонная больница", lat: 59.913697, lng: 29.767054, audioFile: "26 остановка Рынок.mp3" },
-        // НОВАЯ ТОЧКА 27
+        
+        // ДОБАВЛЕНА ТОЧКА 27 (Рынок) с вашими координатами
         { num: "27", name: "Ломоносовский рынок", lat: 59.95460, lng: 29.768337, audioFile: null },
-        // БЫВШАЯ 27, ТЕПЕРЬ 28 (файл оставляем старый, чтобы не сломать аудио)
+        // БЫВШАЯ 27 (Вокзал) теперь стала 28
         { num: "28", name: "Ломоносов – Вокзал", lat: 59.917927, lng: 29.767671, audioFile: "27 остановка Ломоносов, вокзал.mp3" }
     ];
 
@@ -163,6 +164,7 @@
     const svgPause = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
     const svgPlay = '<path d="M8 5v14l11-7z"/>';
 
+    // ВАША ЛОГИКА ДВОЙНОЙ ПРОВЕРКИ (ОСТАВЛЕНА БЕЗ ИЗМЕНЕНИЙ)
     function startGps() {
         if (!navigator.geolocation) {
             statusText.textContent = 'Браузер не поддерживает геолокацию.';
@@ -305,6 +307,12 @@
             map.geoObjects.add(placemark);
             routeMarkers.push(placemark);
         });
+
+        // ВОТ ТА САМАЯ СТРОЧКА, КОТОРАЯ ПОКАЖЕТ ТОЧКУ 27 НА ЭКРАНЕ
+        const bounds = map.geoObjects.getBounds();
+        if (bounds) {
+            map.setBounds(bounds, { checkZoomRange: true, zoomMargin: 20 });
+        }
     }
 
     function onFirstGps(position) {
@@ -313,9 +321,13 @@
         gpsStatusBar.className = 'gps-status on';
         gpsIcon.innerHTML = svgGpsOn;
         
-        // ДОБАВЛЕНА ТОЧНОСТЬ GPS В МЕТРАХ
         let acc = position.coords.accuracy ? Math.round(position.coords.accuracy) : '?';
         gpsLabel.textContent = "GPS (" + acc + " м)";
+        
+        // ПРЕДУПРЕЖДЕНИЕ О ПК
+        if (acc > 500) {
+            statusText.innerHTML = '⚠️ Точность GPS низкая (' + acc + ' м). Вы используете Wi-Fi/IP. На телефоне на улице будет точно.';
+        }
 
         currentGpsLat = position.coords.latitude;
         currentGpsLng = position.coords.longitude;
@@ -334,7 +346,6 @@
         gpsStatusBar.className = 'gps-status on';
         gpsIcon.innerHTML = svgGpsOn;
         
-        // ДОБАВЛЕНА ТОЧНОСТЬ GPS В МЕТРАХ
         let acc = position.coords.accuracy ? Math.round(position.coords.accuracy) : '?';
         gpsLabel.textContent = "GPS (" + acc + " м)";
 
@@ -370,12 +381,12 @@
 
         let reason = 'Неизвестная ошибка GPS';
         if (error.code === 1) {
-            reason = 'Доступ запрещён. Разрешите местоположение для сайта (значок замка в адресной строке) И включите геолокацию в шторке телефона.';
+            reason = 'Доступ запрещён. Разрешите местоположение для сайта И включите геолокацию.';
             gpsWarning.style.display = 'block';
         } else if (error.code === 2) {
             reason = 'Местоположение недоступно: включите геолокацию в шторке и выйдите на открытое место.';
         } else if (error.code === 3) {
-            reason = 'Долго нет сигнала. Подождите на улице или обновите страницу.';
+            reason = 'Долго нет сигнала. Подождите на улице.';
         }
         statusText.textContent = reason + ' (код ' + error.code + ')';
     }
@@ -472,7 +483,7 @@
         
         const point = POINTS[currentIndex];
         
-        // ЛОГИКА ДЛЯ ДОСТОПРИМЕЧАТЕЛЬНОСТЕЙ И ОСТАНОВОК
+        // ИСПРАВЛЕН ТЕКСТ ДЛЯ ДОСТОПРИМЕЧАТЕЛЬНОСТЕЙ
         let prefix;
         if (point.isLandmark) {
             prefix = isAutoMode ? 'Ближайшая достопримечательность: ' : 'Выбрана достопримечательность: ';
