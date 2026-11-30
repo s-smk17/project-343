@@ -82,7 +82,7 @@
         <div class="info">
             <span id="current-poi" class="poi-title">Текущая: —</span>
         </div>
-        <div class="version-tag">Версия V11 (Дата обновления: 26.11.2026, 17:25)</div>
+        <div class="version-tag">Версия V12 (Обновлено: 27.11.2026)</div>
     </div>
 </div>
 
@@ -118,7 +118,10 @@
         { num: "24", name: "Александровская улица", lat: 59.909975, lng: 29.774892, audioFile: "24 остановка Владимирская улица.mp3" },
         { num: "25", name: "Ломоносов – Владимирская улица", lat: 59.910435, lng: 29.769417, audioFile: "25 остановка Межрайонная Ломоносовская больница.mp3" },
         { num: "26", name: "Ломоносовская межрайонная больница", lat: 59.913697, lng: 29.767054, audioFile: "26 остановка Рынок.mp3" },
-        { num: "27", name: "Ломоносов – Вокзал", lat: 59.917927, lng: 29.767671, audioFile: "27 остановка Ломоносов, вокзал.mp3" }
+        // НОВАЯ ТОЧКА 27
+        { num: "27", name: "Ломоносовский рынок", lat: 59.95460, lng: 29.768337, audioFile: null },
+        // БЫВШАЯ 27, ТЕПЕРЬ 28 (файл оставляем старый, чтобы не сломать аудио)
+        { num: "28", name: "Ломоносов – Вокзал", lat: 59.917927, lng: 29.767671, audioFile: "27 остановка Ломоносов, вокзал.mp3" }
     ];
 
     const DEFAULT_LAT = 59.841925; 
@@ -160,7 +163,6 @@
     const svgPause = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
     const svgPlay = '<path d="M8 5v14l11-7z"/>';
 
-    // ================== GPS: сначала точный, затем по Wi-Fi и сети ==================
     function startGps() {
         if (!navigator.geolocation) {
             statusText.textContent = 'Браузер не поддерживает геолокацию.';
@@ -192,7 +194,6 @@
         }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
     }
 
-    // Плавное следование карты за пользователем, как в навигаторе
     function followCenter() {
         if (!isAutoMode || !gpsAvailable || !map || isFading) return;
         try {
@@ -246,10 +247,7 @@
         setInterval(followCenter, FOLLOW_INTERVAL);
     }
 
-    // ПАУЗА / ПРОДОЛЖИТЬ
-    btnAudio.addEventListener('click', function () {
-        toggleAudio();
-    });
+    btnAudio.addEventListener('click', function () { toggleAudio(); });
 
     function toggleAudio() {
         if (!audioPlayer.src) {
@@ -271,7 +269,6 @@
         }
     }
 
-    // КНОПКА "НАЙТИ МЕНЯ" — возвращает плавное слежение
     btnLocate.addEventListener('click', function () {
         if (gpsAvailable && map) {
             isAutoMode = true;
@@ -295,9 +292,7 @@
                 iconContent: p.num,
                 balloonContent: '<b>' + p.num + '. ' + p.name + '</b>',
                 hintContent: p.name
-            }, {
-                preset: iconPreset
-            });
+            }, { preset: iconPreset });
 
             placemark.events.add('click', function () {
                 isAutoMode = false; 
@@ -317,7 +312,10 @@
         gpsWarning.style.display = 'none';
         gpsStatusBar.className = 'gps-status on';
         gpsIcon.innerHTML = svgGpsOn;
-        gpsLabel.textContent = "GPS включен";
+        
+        // ДОБАВЛЕНА ТОЧНОСТЬ GPS В МЕТРАХ
+        let acc = position.coords.accuracy ? Math.round(position.coords.accuracy) : '?';
+        gpsLabel.textContent = "GPS (" + acc + " м)";
 
         currentGpsLat = position.coords.latitude;
         currentGpsLng = position.coords.longitude;
@@ -335,7 +333,10 @@
         gpsWarning.style.display = 'none';
         gpsStatusBar.className = 'gps-status on';
         gpsIcon.innerHTML = svgGpsOn;
-        gpsLabel.textContent = "GPS включен";
+        
+        // ДОБАВЛЕНА ТОЧНОСТЬ GPS В МЕТРАХ
+        let acc = position.coords.accuracy ? Math.round(position.coords.accuracy) : '?';
+        gpsLabel.textContent = "GPS (" + acc + " м)";
 
         currentGpsLat = position.coords.latitude; 
         currentGpsLng = position.coords.longitude;
@@ -351,9 +352,7 @@
             } else {
                 userPlacemark = new ymaps.Placemark([currentGpsLat, currentGpsLng], {
                     hintContent: 'Вы здесь'
-                }, {
-                    preset: 'islands#redDotIcon'
-                });
+                }, { preset: 'islands#redDotIcon' });
                 map.geoObjects.add(userPlacemark);
             }
         }
@@ -423,7 +422,6 @@
         });
     }
 
-    // Плавный переход: тихо затухаем и включаем новую дорожку
     function fadeOutAndPlay(nextIndex) {
         if (audioPlayer.paused || !audioPlayer.src) {
             playAudio(nextIndex);
@@ -474,9 +472,15 @@
         
         const point = POINTS[currentIndex];
         
-        let prefix = isAutoMode ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
+        // ЛОГИКА ДЛЯ ДОСТОПРИМЕЧАТЕЛЬНОСТЕЙ И ОСТАНОВОК
+        let prefix;
+        if (point.isLandmark) {
+            prefix = isAutoMode ? 'Ближайшая достопримечательность: ' : 'Выбрана достопримечательность: ';
+        } else {
+            prefix = isAutoMode ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
+        }
+
         let distText = '';
-        
         if (gpsAvailable) {
             const dist = getDistance(currentGpsLat, currentGpsLng, point.lat, point.lng);
             distText = ' (' + Math.round(dist) + ' м)';
