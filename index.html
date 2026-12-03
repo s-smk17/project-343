@@ -45,7 +45,20 @@
         #start-screen .agreement-box p { max-width: none; margin: 0 0 10px; font-size: 13px; }
         .agreement-box a, .agreement-settings a { color: var(--accent); }
         .agreement-check { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.4; cursor: pointer; }
-        .agreement-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
+        .welcome-card { width:min(390px,100%); background:var(--surface); padding:24px; border:1px solid var(--border); border-radius:20px; box-sizing:border-box; text-align:left; }
+        #start-screen .welcome-card h1 { font-size:24px; margin:0 0 24px; }
+        .welcome-card h2 { font-size:21px; margin:0 0 10px; }
+        #start-screen .welcome-card p { margin:0 0 16px; max-width:none; line-height:1.5; }
+        .welcome-docs { border:1px solid var(--border); border-radius:12px; margin-bottom:16px; overflow:hidden; }
+        .welcome-docs a,.welcome-docs button { display:block; padding:14px; min-height:44px; box-sizing:border-box; text-align:left; width:100%; font-size:14px; text-decoration:none; color:var(--accent); }
+        .welcome-docs button { border-top:1px solid var(--border); }
+        #start-screen .welcome-note { font-size:12px; }
+        .welcome-primary,.welcome-secondary { display:block; width:100%; min-height:48px; margin-top:10px; border-radius:12px; padding:10px; font:600 15px sans-serif; cursor:pointer; }
+        .welcome-primary { border:1px solid var(--button); background:var(--button); color:white; }
+        .welcome-secondary { border:1px solid var(--border); background:var(--surface); color:var(--text); }
+        .welcome-link { display:block; border:0; background:none; color:var(--accent); text-decoration:underline; font:inherit; padding:12px 0; cursor:pointer; }
+        .welcome-card button:focus-visible,.welcome-card a:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+        .welcome-card [hidden] { display:none !important; }
         .agreement-settings { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
         .agreement-settings h3 { font-size: 15px; margin: 0 0 8px; }
         .agreement-settings p { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 8px 0; }
@@ -130,16 +143,29 @@
 </svg>
 
 <div id="start-screen">
-    <h1>Аудиогид 343Э</h1>
-    <p>Разрешите геолокацию, чтобы записи запускались рядом с остановками.</p>
-    <div class="agreement-box">
-        <p><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение</a> (проект для согласования)</p>
-        <label class="agreement-check"><input id="agreement-check" type="checkbox"> <span>Я ознакомился с документом и согласен соблюдать условия использования аудиогида.</span></label>
-        <p id="agreement-status" role="status" style="margin-top:10px;margin-bottom:0" hidden></p>
-    </div>
-    <button id="start-button" class="start-btn" type="button" disabled onclick="startApp()">▶ Начать аудиогид</button>
-    <button class="legal-button" type="button" data-open-legal aria-haspopup="dialog" aria-controls="legal-notices">Условия и конфиденциальность</button>
-</div>
+<div class="welcome-card">
+<h1>Аудиогид 343Э</h1>
+<section id="terms-step" aria-labelledby="terms-step-title">
+<h2 id="terms-step-title">Условия использования</h2>
+<p>Ознакомьтесь с лицензионным соглашением перед началом использования аудиогида.</p>
+<div class="welcome-docs"><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение ↗</a><button type="button" class="welcome-link" data-open-legal>Условия и конфиденциальность ›</button></div>
+<p class="welcome-note">Редакция от 03.12.2026 · проект для согласования. Сервис бесплатный, информационный, без гарантии точности маршрута или расписания.</p>
+<button id="accept-agreement" class="welcome-primary" type="button">Принять</button>
+<button id="decline-agreement" class="welcome-secondary" type="button">Отказаться</button>
+</section>
+<section id="location-step" hidden aria-labelledby="location-step-title">
+<h2 id="location-step-title">Местоположение</h2>
+<p>Разрешите определять ваше местоположение для выбора ближайшей остановки и автоматического запуска аудио. Координаты не записываются в историю сайта; картографический сервис может получать данные при отображении позиции.</p>
+<button id="start-with-location" class="welcome-primary" type="button">Разрешить геолокацию</button>
+<button id="start-without-location" class="welcome-secondary" type="button">Продолжить без геолокации</button>
+<button class="welcome-link" type="button" data-open-legal>Условия и конфиденциальность</button>
+<button id="cancel-start" class="welcome-link" type="button">Отозвать согласие</button>
+</section>
+<section id="declined-step" hidden aria-labelledby="declined-title">
+<h2 id="declined-title">Условия не приняты</h2><p>Аудиогид не запущен. Геолокация и воспроизведение отключены. Вы можете закрыть страницу.</p>
+<button id="review-agreement" class="welcome-secondary" type="button">Вернуться к условиям</button>
+<a class="welcome-link" href="./terms.html" target="_blank" rel="noopener">Читать соглашение</a>
+</section></div></div>
 
 <div id="app-container">
     <div class="map-wrapper">
@@ -202,9 +228,10 @@
         <a href="./terms.html" target="_blank" rel="noopener">Читать полное соглашение</a>
         <p id="agreement-settings-status" role="status"></p>
         <button id="withdraw-agreement" type="button">Отозвать согласие и выйти</button>
+        <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
-    <p class="version-tag">Версия V30 · 03.12.2026</p>
+    <p class="version-tag">Версия V31 · 03.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -242,7 +269,7 @@
         <section>
             <h3>Геолокация и настройки</h3>
             <p>С вашего разрешения браузер передаёт странице координаты и их точность. Аудиогид держит последнюю позицию в памяти страницы, чтобы показать её на карте, выбрать ближайшую остановку и запустить запись. В истории на сайте координаты не сохраняются.</p>
-            <p>Можно отказаться от геолокации или отключить её в разрешениях сайта в браузере. Остановки и записи доступны для перелистывания вручную.</p>
+            <p>Геолокация включается отдельным выбором, её можно отключить в настройках аудиогида или браузера. Остановки и записи доступны вручную. Принятие соглашения не является согласием на обработку персональных данных.</p>
             <p>Выбор темы, отметка о принятии условий, редакция документа и дата принятия хранятся локально в браузере, если доступно локальное хранилище. Отметку можно удалить в настройках аудиогида; данные сайта также можно очистить средствами браузера.</p>
         </section>
         <section>
@@ -566,6 +593,7 @@
     let isAutoMode = true;
     let appStarted = false;
     let gpsTimer = null;
+    let locationEnabled = false;
     let gpsWatchId = null;
     let gpsInitialPending = false;
     let gpsRequest = 0;
@@ -610,6 +638,7 @@
     }
 
     function startGps(requestFirstFix = false) {
+        if (!appStarted || !locationEnabled) return;
         stopGps();
         gpsBlocked = false;
         gpsError = '';
@@ -666,66 +695,33 @@
         );
     }
 
-    const agreementKey = '343e-agreement';
-    const agreementRevision = '2026-12-03-draft-2';
-    const agreementCheck = document.getElementById('agreement-check');
-    const startButton = document.getElementById('start-button');
-    const agreementStatus = document.getElementById('agreement-status');
-    const settingsAgreementStatus = document.getElementById('agreement-settings-status');
-    let acceptedAgreement = null;
-    const wasWithdrawn = location.hash === '#agreement-withdrawn';
-
-    try {
-        if (!wasWithdrawn) {
-            const saved = JSON.parse(localStorage.getItem(agreementKey) || 'null');
-            if (saved && saved.revision === agreementRevision &&
-                typeof saved.acceptedAt === 'string' && Number.isFinite(Date.parse(saved.acceptedAt))) acceptedAgreement = saved;
-        }
-    } catch { /* No persistent storage; require acceptance this visit. */ }
-
-    function syncAgreement() {
-        startButton.disabled = !agreementCheck.checked;
-        settingsAgreementStatus.textContent = acceptedAgreement
-            ? 'Условия приняты: ' + new Date(acceptedAgreement.acceptedAt).toLocaleString('ru-RU')
-            : 'Условия не приняты.';
+    const agreementKey='343e-agreement', agreementRevision='2026-12-03-draft-3';
+    const settingsAgreementStatus=document.getElementById('agreement-settings-status'), locationStatus=document.getElementById('location-settings-status'), locationToggle=document.getElementById('location-settings-toggle');
+    let acceptedAgreement=null;
+    const wasWithdrawn=location.hash==='#agreement-withdrawn';
+    try { if(!wasWithdrawn){const saved=JSON.parse(localStorage.getItem(agreementKey)||'null'); if(saved && saved.revision===agreementRevision && typeof saved.acceptedAt==='string' && Number.isFinite(Date.parse(saved.acceptedAt))) acceptedAgreement=saved;} } catch {}
+    function showWelcomeStep(id){for(const step of ['terms-step','location-step','declined-step']) document.getElementById(step).hidden=step!==id;}
+    function syncAgreement(){
+        settingsAgreementStatus.textContent=acceptedAgreement?'Условия приняты: '+new Date(acceptedAgreement.acceptedAt).toLocaleString('ru-RU'):'Условия не приняты.';
+        locationStatus.textContent=locationEnabled?'Геолокация включена для этого сеанса.':'Геолокация отключена.';
+        locationToggle.textContent=locationEnabled?'Отключить геолокацию':'Включить геолокацию';
     }
-
-    agreementCheck.checked = !!acceptedAgreement;
-    if (wasWithdrawn || acceptedAgreement) {
-        agreementStatus.hidden = false;
-        agreementStatus.textContent = wasWithdrawn
-            ? 'Согласие отозвано. Для продолжения примите условия снова.'
-            : 'Условия этой редакции уже приняты.';
-    }
-    agreementCheck.addEventListener('change', syncAgreement);
-    syncAgreement();
-
-    document.getElementById('withdraw-agreement').addEventListener('click', () => {
-        appStarted = false;
-        if (gpsTimer !== null) clearInterval(gpsTimer);
-        gpsTimer = null;
-        stopGps();
-        gpsPosition = null;
-        audioRequest++;
-        playingPoint = null;
-        stopAudio.pause();
-        stopAudio.removeAttribute('src');
-        stopAudio.load();
-        acceptedAgreement = null;
-        agreementCheck.checked = false;
-        try { localStorage.removeItem(agreementKey); } catch { /* Hash prevents restoring this acceptance on reload. */ }
-        history.replaceState(null, '', location.pathname + location.search + '#agreement-withdrawn');
-        location.reload();
-    });
-
-    function startApp() {
-        if (appStarted || !agreementCheck.checked) return;
-        if (!acceptedAgreement) {
-            acceptedAgreement = {revision: agreementRevision, acceptedAt: new Date().toISOString()};
-            try { localStorage.setItem(agreementKey, JSON.stringify(acceptedAgreement)); } catch { /* Session-only acceptance. */ }
-        }
-        if (wasWithdrawn) history.replaceState(null, '', location.pathname + location.search);
-        syncAgreement();
+    function removeAcceptance(){acceptedAgreement=null;try{localStorage.removeItem(agreementKey)}catch{} history.replaceState(null,'',location.pathname+location.search+'#agreement-withdrawn');syncAgreement();}
+    function declineAgreement(){removeAcceptance();showWelcomeStep('declined-step');}
+    showWelcomeStep(wasWithdrawn?'declined-step':acceptedAgreement?'location-step':'terms-step');syncAgreement();
+    document.getElementById('accept-agreement').addEventListener('click',()=>{acceptedAgreement={revision:agreementRevision,acceptedAt:new Date().toISOString()};try{localStorage.setItem(agreementKey,JSON.stringify(acceptedAgreement))}catch{} history.replaceState(null,'',location.pathname+location.search);syncAgreement();showWelcomeStep('location-step');});
+    document.getElementById('decline-agreement').addEventListener('click',declineAgreement);
+    document.getElementById('cancel-start').addEventListener('click',declineAgreement);
+    document.getElementById('review-agreement').addEventListener('click',()=>showWelcomeStep('terms-step'));
+    document.getElementById('start-with-location').addEventListener('click',()=>startApp(true));
+    document.getElementById('start-without-location').addEventListener('click',()=>startApp(false));
+    document.getElementById('withdraw-agreement').addEventListener('click',()=>{appStarted=false;locationEnabled=false;if(gpsTimer!==null)clearInterval(gpsTimer);gpsTimer=null;stopGps();gpsPosition=null;audioRequest++;playingPoint=null;stopAudio.pause();stopAudio.removeAttribute('src');stopAudio.load();removeAcceptance();location.reload();});
+    function enableLocation(){if(!appStarted||!acceptedAgreement)return;if(!locationEnabled&&!window.confirm('Разрешить аудиогиду определять ваше местоположение для выбора остановок и отображения позиции на Яндекс Картах?'))return;locationEnabled=true;isAutoMode=true;centerOnLocation=true;syncAgreement();startGps(true);}
+    function disableLocation(){locationEnabled=false;stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}
+    locationToggle.addEventListener('click',()=>locationEnabled?disableLocation():enableLocation());
+    function startApp(useLocation){
+        if(appStarted||!acceptedAgreement)return;
+        locationEnabled=useLocation===true;syncAgreement();
         appStarted = true;
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
@@ -733,7 +729,7 @@
         // Prepare the player during the user's click, before GPS returns a position.
         stopAudio.src = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
         stopAudio.play().catch(() => {});
-        startGps(true);
+        if(locationEnabled)startGps(true);else{gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';refreshLocation();}
 
         const mapsScript = document.createElement('script');
         mapsScript.async = true;
@@ -774,19 +770,20 @@
 
     document.addEventListener('visibilitychange', function () {
         // Android can briefly hide the page while showing its permission prompt.
-        if (!appStarted || gpsInitialPending) return;
+        if (!appStarted || !locationEnabled || gpsInitialPending) return;
         if (document.hidden) stopGps();
         else startGps();
     });
     window.addEventListener('online', () => {
-        if (appStarted && !document.hidden && !gpsBlocked && !gpsInitialPending && !isPrecise(getFreshPosition())) startGps();
+        if (appStarted && locationEnabled && !document.hidden && !gpsBlocked && !gpsInitialPending && !isPrecise(getFreshPosition())) startGps();
     });
     window.addEventListener('pagehide', stopGps);
     window.addEventListener('pageshow', event => {
-        if (event.persisted && appStarted && gpsWatchId === null && !gpsInitialPending && !document.hidden) startGps();
+        if (event.persisted && appStarted && locationEnabled && gpsWatchId === null && !gpsInitialPending && !document.hidden) startGps();
     });
 
     btnLocate.addEventListener('click', function () {
+        if (!locationEnabled) { enableLocation(); return; }
         isAutoMode = true;
         centerOnLocation = true;
         if (isPrecise(getFreshPosition())) refreshLocation();
@@ -903,7 +900,7 @@
     }
 
     function checkGps() {
-        if (!appStarted || document.hidden || gpsBlocked) return;
+        if (!appStarted || !locationEnabled || document.hidden || gpsBlocked) return;
         const position = getFreshPosition();
         if (!position && Date.now() - gpsStartedAt >= MAX_POSITION_AGE) {
             startGps();
@@ -918,7 +915,7 @@
         const precise = isPrecise(position);
         const accuracy = position ? Math.ceil(position.coords.accuracy) : null;
         const state = precise ? 'on' : gpsBlocked ? 'off' : 'searching';
-        const label = precise ? 'Геолокация активна' : position ? 'Низкая точность' : gpsBlocked ? 'Нет доступа к геолокации' : 'Поиск геолокации';
+        const label = precise ? 'Геолокация активна' : position ? 'Низкая точность' : !locationEnabled ? 'Геолокация отключена' : gpsBlocked ? 'Нет доступа к геолокации' : 'Поиск геолокации';
         const message = precise ? 'Точность около ' + accuracy + ' м.' : position
             ? 'Точность около ' + accuracy + ' м. Для автовыбора остановки включите точное местоположение в разрешениях браузера и дождитесь сигнала.'
             : gpsError || 'Определяем местоположение… Остановки можно выбирать вручную.';
