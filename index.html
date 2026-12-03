@@ -79,8 +79,16 @@
         .icon-button:hover, .icon-button:active { background: var(--tint); }
         .icon-button:focus-visible, .theme-options input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .icon-button svg { width: 22px; height: 22px; }
-        #settings { width: min(340px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px #0005; }
-        #settings::backdrop { background: #0f172a80; }
+        #settings, #legal-notices { width: min(340px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px #0005; }
+        #settings::backdrop, #legal-notices::backdrop { background: #0f172a80; }
+        #legal-notices { width: min(560px, calc(100% - 32px)); }
+        .legal-content { color: var(--muted); font-size: 15px; line-height: 1.5; }
+        .legal-content h3 { color: var(--text); font-size: 16px; margin: 18px 0 6px; }
+        .legal-content p { margin: 0 0 10px; }
+        .legal-content ul { margin: 0; padding-inline-start: 20px; }
+        .legal-content a { color: var(--accent); }
+        .legal-button { background: none; border: 0; color: var(--accent); text-decoration: underline; font: inherit; padding: 10px 0; cursor: pointer; }
+        #start-screen .legal-button { margin-top: 12px; font-size: 14px; }
         .settings-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .settings-header h2 { margin: 0; font-size: 21px; }
         .theme-options { display: grid; gap: 4px; border: 0; margin: 14px 0 0; padding: 0; }
@@ -113,6 +121,7 @@
     <h1>Аудиогид 343Э</h1>
     <p>Разрешите геолокацию, чтобы записи запускались рядом с остановками.</p>
     <button class="start-btn" onclick="startApp()">▶ Начать аудиогид</button>
+    <button class="legal-button" type="button" data-open-legal aria-haspopup="dialog" aria-controls="legal-notices">Условия и конфиденциальность</button>
 </div>
 
 <div id="app-container">
@@ -170,12 +179,58 @@
         <p>На Android откройте «Настройки → Приложения → ваш браузер → Разрешения → Местоположение». Включите точное местоположение, если этот пункт есть.</p>
         <p>Вернитесь в аудиогид и нажмите «Найти меня».</p>
     </details>
-    <a class="settings-link" href="https://yandex.ru/legal/maps_api/ru/" target="_blank" rel="noopener">Условия использования API Яндекс Карт</a>
-    <p class="version-tag">Версия V25 · 03.12.2026, 14:21</p>
+    <button class="legal-button settings-link" type="button" data-open-legal aria-haspopup="dialog" aria-controls="legal-notices">Условия и конфиденциальность</button>
+    <p class="version-tag">Версия V26 · 03.12.2026, 14:25</p>
+</dialog>
+
+<dialog id="legal-notices" aria-labelledby="legal-title">
+    <div class="settings-header">
+        <h2 id="legal-title">Условия и конфиденциальность</h2>
+        <form method="dialog">
+            <button class="icon-button" type="submit" aria-label="Закрыть документы">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </form>
+    </div>
+    <div class="legal-content">
+        <section>
+            <h3>Условия использования аудиогида</h3>
+            <p>Аудиогид показывает остановки маршрута 343Э и воспроизводит записи о местах по пути. Расписание и дорожная обстановка могут меняться.</p>
+            <p>Воспроизведение записей на сайте доступно бесплатно. Разрешение на дальнейшее использование текстов, записей или музыки следует получать у соответствующих правообладателей, если такое разрешение необходимо.</p>
+        </section>
+        <section>
+            <h3>Геолокация и настройки</h3>
+            <p>С вашего разрешения браузер передаёт странице координаты и их точность. Аудиогид держит последнюю позицию в памяти страницы, чтобы показать её на карте, выбрать ближайшую остановку и запустить запись. В истории на сайте координаты не сохраняются.</p>
+            <p>Можно отказаться от геолокации или отключить её в разрешениях сайта в браузере. Остановки и записи доступны вручную.</p>
+            <p>Выбор темы хранится в браузере. Его можно сбросить, очистив данные этого сайта.</p>
+        </section>
+        <section>
+            <h3>Яндекс Карты и GitHub Pages</h3>
+            <p>Яндекс Карты загружаются при открытии страницы. Когда включена геолокация, аудиогид может центрировать карту по вашим координатам. По условиям Яндекса сервис может обрабатывать IP-адрес, идентификатор устройства и сведения о местоположении.</p>
+            <p>Страница и аудиофайлы размещены на GitHub Pages. GitHub сообщает, что сохраняет IP-адреса посетителей в целях безопасности.</p>
+            <ul>
+                <li><a href="https://yandex.ru/legal/maps_termsofuse/ru/" target="_blank" rel="noopener">Условия использования Яндекс Карт</a></li>
+                <li><a href="https://yandex.ru/legal/maps_api/ru/" target="_blank" rel="noopener">Условия использования API Яндекс Карт</a></li>
+                <li><a href="https://yandex.ru/legal/confidential/ru/" target="_blank" rel="noopener">Политика конфиденциальности Яндекса</a></li>
+                <li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">Политика конфиденциальности GitHub</a></li>
+            </ul>
+        </section>
+        <section>
+            <h3>Источники проекта</h3>
+            <ul>
+                <li><a href="https://transport.orgp.spb.ru/Portal/" target="_blank" rel="noopener">Транспортный портал Санкт-Петербурга</a> — данные GTFS для линии маршрута.</li>
+                <li><a href="https://github.com/s-smk17/project-343" target="_blank" rel="noopener">Репозиторий проекта 343Э</a></li>
+            </ul>
+        </section>
+    </div>
 </dialog>
 
 <script>
     const settings = document.getElementById('settings');
+    const legalNotices = document.getElementById('legal-notices');
+    document.querySelectorAll('[data-open-legal]').forEach(button => {
+        button.addEventListener('click', () => legalNotices.showModal());
+    });
     const themeOptions = document.querySelectorAll('#theme-options input');
     document.getElementById('btn-settings').addEventListener('click', () => settings.showModal());
 
