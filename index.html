@@ -89,7 +89,7 @@
             <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
             <div class="info" id="audio-error" role="status" hidden></div>
         </div>
-        <div class="version-tag">Версия V16 (Дата обновления: 03.12.2026, 13:06)</div>
+        <div class="version-tag">Версия V17 (Дата обновления: 03.12.2026, 13:30)</div>
     </div>
 </div>
 
@@ -377,7 +377,6 @@
     let centerOnLocation = true;
 
     let map;
-    let routeMarkers = [];
     let userPlacemark = null;
     
     const statusText = document.getElementById('status-text');
@@ -529,11 +528,14 @@
         else if (!gpsInitialPending) startGps(true);
     });
 
-    function drawMapRoute() {
-        if (!map) return;
-        map.geoObjects.removeAll();
-        routeMarkers = [];
+    function selectPoint(index) {
+        isAutoMode = false;
+        centerOnLocation = false;
+        currentIndex = index;
+        updateUI(true);
+    }
 
+    function drawMapRoute() {
         const routeLine = new ymaps.Polyline(ROUTE_COORDINATES, {}, {
             strokeColor: "#2563eb",
             strokeWidth: 5,
@@ -542,25 +544,24 @@
         });
         map.geoObjects.add(routeLine);
 
-        POINTS.forEach(function (p, idx) {
-            let iconPreset = p.isLandmark ? "islands#orangeIcon" : "islands#blueIcon";
-            const placemark = new ymaps.Placemark([p.lat, p.lng], {
-                iconContent: p.num,
-                balloonContent: '<b>' + p.num + '. ' + p.name + '</b>',
-                hintContent: p.name
+        const routeMarkers = POINTS.map(function (point, index) {
+            const placemark = new ymaps.Placemark([point.lat, point.lng], {
+                iconContent: point.num,
+                balloonContent: '<b>' + point.num + '. ' + point.name + '</b>',
+                hintContent: point.name
             }, {
-                preset: iconPreset
+                preset: point.isLandmark ? "islands#orangeIcon" : "islands#blueIcon"
             });
-
-            placemark.events.add('click', function () {
-                isAutoMode = false;
-                currentIndex = idx;
-                updateUI(true);          
-            });
-
-            map.geoObjects.add(placemark);
-            routeMarkers.push(placemark);
+            placemark.events.add('click', () => selectPoint(index));
+            return placemark;
         });
+        const clusterer = new ymaps.Clusterer({
+            maxZoom: 14,
+            hasBalloon: false,
+            zoomMargin: 40
+        });
+        clusterer.add(routeMarkers);
+        map.geoObjects.add(clusterer);
     }
 
     function getFreshPosition() {
@@ -633,10 +634,12 @@
             gpsIcon.dataset.state = state;
         }
 
-        if (precise && isAutoMode) {
-            currentIndex = findNearestPointIndex(position.coords.latitude, position.coords.longitude);
+        if (isAutoMode) {
+            if (precise) {
+                currentIndex = findNearestPointIndex(position.coords.latitude, position.coords.longitude);
+            }
+            updateUI(false);
         }
-        updateUI(false);
 
         if (!map) return;
         if (!precise) {
@@ -713,14 +716,13 @@
         const point = POINTS[currentIndex];
         
         const position = getFreshPosition();
-        const precise = isPrecise(position);
-        const nearest = isAutoMode && precise;
+        const nearest = isAutoMode && isPrecise(position);
         const prefix = point.isLandmark
             ? nearest ? 'Ближайшая достопримечательность: ' : 'Выбрана достопримечательность: '
             : nearest ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
         let distText = '';
         
-        if (precise) {
+        if (nearest) {
             const dist = getDistance(position.coords.latitude, position.coords.longitude, point.lat, point.lng);
             distText = ' (' + Math.round(dist) + ' м)';
         }
@@ -742,19 +744,11 @@
     }
 
     btnNext.addEventListener('click', function () {
-        if (currentIndex < POINTS.length - 1) { 
-            isAutoMode = false; 
-            currentIndex++; 
-            updateUI(true); 
-        }
+        if (currentIndex < POINTS.length - 1) selectPoint(currentIndex + 1);
     });
 
     btnPrev.addEventListener('click', function () {
-        if (currentIndex > 0) { 
-            isAutoMode = false; 
-            currentIndex--; 
-            updateUI(true); 
-        }
+        if (currentIndex > 0) selectPoint(currentIndex - 1);
     });
 
     function getDistance(lat1, lon1, lat2, lon2) {
