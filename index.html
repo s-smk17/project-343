@@ -8,47 +8,85 @@
     <!-- ВСТАВЬТЕ СВОЙ API-КЛЮЧ ЯНДЕКСА -->
     <script src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU" id="maps-api" async onerror="this.dataset.failed = 'true'"></script>
 
+    <script>
+        const themeStorageKey = '343e-theme';
+        const allowedThemes = ['system', 'light', 'dark'];
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+        let themeChoice = 'system';
+
+        try {
+            const savedTheme = localStorage.getItem(themeStorageKey);
+            if (allowedThemes.includes(savedTheme)) themeChoice = savedTheme;
+        } catch {
+            // The app can still use the device theme when storage is unavailable.
+        }
+
+        function applyTheme() {
+            document.documentElement.dataset.theme = themeChoice === 'system'
+                ? (systemTheme.matches ? 'dark' : 'light')
+                : themeChoice;
+        }
+
+        applyTheme();
+        systemTheme.addEventListener('change', applyTheme);
+    </script>
     <style>
-        html, body { height: 100%; margin: 0; padding: 0; font-family: sans-serif; overflow: hidden; background-color: #f4f4f4; }
-        #start-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f4f4f4; z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; text-align: center; }
-        #start-screen h1 { color: #007bff; margin-bottom: 10px; }
-        #start-screen p { color: #555; margin-bottom: 30px; max-width: 300px; font-size: 15px; line-height: 1.4; }
+        :root { color-scheme: light; --page: #f4f4f4; --surface: #fff; --text: #162338; --muted: #4b5563; --accent: #005fcb; --button: #0068dd; --button-active: #0056b3; --disabled: #e2e8f0; --disabled-text: #5b6677; --tint: #eaf3ff; --border: #cbd5e1; --landmark: #9a4608; }
+        :root[data-theme="dark"] { color-scheme: dark; --page: #111827; --surface: #1a2333; --text: #e5edf8; --muted: #b2c0d1; --accent: #8ec5ff; --button: #206fd5; --button-active: #195bb3; --disabled: #2b384a; --disabled-text: #9aabc0; --tint: #233954; --border: #435671; --landmark: #ffc082; }
+        html, body { height: 100%; margin: 0; padding: 0; font-family: sans-serif; overflow: hidden; background-color: var(--page); color: var(--text); }
+        #start-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--page); z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; text-align: center; }
+        #start-screen h1 { color: var(--accent); margin-bottom: 10px; }
+        #start-screen p { color: var(--muted); margin-bottom: 30px; max-width: 300px; font-size: 15px; line-height: 1.4; }
         .start-btn { padding: 15px 30px; font-size: 18px; border: none; border-radius: 50px; background: #28a745; color: white; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.2); cursor: pointer; }
         .start-btn:active { background: #218838; transform: scale(0.98); }
 
-        #app-container { display: none; position: fixed; top: 0; bottom: 0; left: 0; right: 0; flex-direction: column; background: #fff; }
-        #map-message { position: absolute; inset: 50% 16px auto; text-align: center; color: #333; }
+        #app-container { display: none; position: fixed; top: 0; bottom: 0; left: 0; right: 0; flex-direction: column; background: var(--surface); }
+        #map-message { position: absolute; inset: 50% 16px auto; text-align: center; color: var(--text); }
 
         .map-wrapper { flex: 1; position: relative; width: 100%; min-height: 0; }
         #map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
         .route-dot { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #fff; border-radius: 50%; background: #123d7a; }
         .route-dot--landmark { background: #b45309; }
 
-        .gps-status { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
+        .gps-status { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; width: max-content; max-width: calc(100% - 116px); box-sizing: border-box; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
         .gps-status.on { background: #28a745; color: white; }
         .gps-status.searching { background: #854d0e; color: white; }
         .gps-status.off { background: #dc3545; color: white; }
 
-        .controls { flex-shrink: 0; background: #fff; width: 100%; box-sizing: border-box; z-index: 5000; position: relative; box-shadow: 0 -4px 15px rgba(0,0,0,0.15); padding: 15px; padding-bottom: calc(15px + env(safe-area-inset-bottom, 10px)); }
+        .controls { flex-shrink: 0; background: var(--surface); width: 100%; box-sizing: border-box; z-index: 5000; position: relative; box-shadow: 0 -4px 15px rgba(0,0,0,0.15); padding: 15px; padding-bottom: calc(15px + env(safe-area-inset-bottom, 10px)); }
         .btn-group { display: flex; gap: 8px; margin-bottom: 12px; align-items: stretch; width: 100%; box-sizing: border-box; }
         
-        button.action-btn { padding: 14px 5px; font-size: 15px; border: none; border-radius: 8px; background: #007bff; color: white; font-weight: bold; display: flex; justify-content: center; align-items: center; box-sizing: border-box; }
-        button.action-btn:active { background: #0056b3; }
-        button.action-btn:disabled { background: #ccc; }
+        button.action-btn { padding: 14px 5px; font-size: 15px; border: none; border-radius: 8px; background: var(--button); color: white; font-weight: bold; display: flex; justify-content: center; align-items: center; box-sizing: border-box; }
+        button.action-btn:active { background: var(--button-active); }
+        button.action-btn:disabled { background: var(--disabled); color: var(--disabled-text); }
 
         #btn-prev, #btn-next { flex: 1; }
-        #btn-locate { flex: 0 0 54px; min-width: 54px; background: #fff; border: 2px solid #007bff; padding: 0; box-sizing: border-box; }
-        #btn-locate:active { background: #e6f0ff; }
-        #btn-locate svg { width: 24px; height: 24px; fill: #007bff; display: block; margin: 0 auto; }
+        #btn-locate { flex: 0 0 54px; min-width: 54px; background: var(--surface); border: 2px solid var(--accent); padding: 0; box-sizing: border-box; }
+        #btn-locate:active { background: var(--tint); }
+        #btn-locate svg { width: 24px; height: 24px; fill: var(--accent); display: block; margin: 0 auto; }
 
-        .info { text-align: center; font-size: 14px; color: #333; margin-bottom: 5px; line-height: 1.4; }
-        .poi-title { font-weight: bold; color: #007bff; font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
-        .landmark-title { color: #e67e22 !important; }
+        .info { text-align: center; font-size: 14px; color: var(--muted); margin-bottom: 5px; line-height: 1.4; }
+        .poi-title { font-weight: bold; color: var(--accent); font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
+        .poi-title.landmark-title { color: var(--landmark); }
         
         #audio-player { text-align: center; margin: 8px 0; }
         #stop-audio { display: block; width: 100%; max-width: 440px; height: 40px; margin: 0 auto; }
 
-        .version-tag { text-align: center; font-size: 10px; color: #aaa; margin-top: 5px; }
+        #btn-settings { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 1600; box-shadow: 0 2px 6px #0003; }
+        .icon-button { display: inline-grid; place-items: center; width: 44px; height: 44px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 0; cursor: pointer; }
+        .icon-button:hover, .icon-button:active { background: var(--tint); }
+        .icon-button:focus-visible, .theme-options input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .icon-button svg { width: 22px; height: 22px; }
+        #settings { width: min(340px, calc(100% - 32px)); box-sizing: border-box; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px #0005; }
+        #settings::backdrop { background: #0f172a80; }
+        .settings-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .settings-header h2 { margin: 0; font-size: 21px; }
+        .theme-options { display: grid; gap: 4px; border: 0; margin: 14px 0 0; padding: 0; }
+        .theme-options legend { font-weight: bold; margin-bottom: 6px; padding: 0; }
+        .theme-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+        .theme-options label:hover { background: var(--tint); }
+        .theme-options input { margin: 0; accent-color: var(--accent); }
+        .version-tag { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
     </style>
 </head>
 <body>
@@ -62,6 +100,9 @@
 <div id="app-container">
     <div class="map-wrapper">
         <div id="map"></div>
+        <button class="icon-button" id="btn-settings" type="button" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
         <div id="map-message" hidden>Карта не загрузилась. Проверьте интернет. Остановки можно листать кнопками.</div>
         <div id="gps-status" class="gps-status searching">
             <span id="gps-icon"></span>
@@ -87,11 +128,45 @@
             <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
             <div class="info" id="audio-error" role="status" hidden></div>
         </div>
-        <div class="version-tag">Версия V20 (Дата обновления: 03.12.2026, 13:49)</div>
     </div>
 </div>
 
+<dialog id="settings" aria-labelledby="settings-title">
+    <div class="settings-header">
+        <h2 id="settings-title">Настройки</h2>
+        <form method="dialog">
+            <button class="icon-button" type="submit" aria-label="Закрыть настройки">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </form>
+    </div>
+    <fieldset class="theme-options" id="theme-options">
+        <legend>Тема приложения</legend>
+        <label><input type="radio" name="app-theme" value="light"> Светлая</label>
+        <label><input type="radio" name="app-theme" value="dark"> Тёмная</label>
+        <label><input type="radio" name="app-theme" value="system" checked> Как на устройстве</label>
+    </fieldset>
+    <p class="version-tag">Версия V21 · 03.12.2026, 13:59</p>
+</dialog>
+
 <script>
+    const settings = document.getElementById('settings');
+    const themeOptions = document.querySelectorAll('#theme-options input');
+    document.getElementById('btn-settings').addEventListener('click', () => settings.showModal());
+
+    for (const option of themeOptions) {
+        option.checked = option.value === themeChoice;
+        option.addEventListener('change', () => {
+            themeChoice = option.value;
+            applyTheme();
+            try {
+                localStorage.setItem(themeStorageKey, themeChoice);
+            } catch {
+                // The current choice still applies for this visit.
+            }
+        });
+    }
+
     const POINTS = [
         { num: "1", name: "Станция метро Проспект Ветеранов", lat: 59.841925, lng: 30.251472 },
         { num: "2", name: "Улица Солдата Корзуна", lat: 59.833626, lng: 30.217203 },
