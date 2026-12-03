@@ -149,7 +149,7 @@
 <h2 id="terms-step-title">Условия использования</h2>
 <p>Ознакомьтесь с лицензионным соглашением перед началом использования аудиогида.</p>
 <div class="welcome-docs"><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение ↗</a><button type="button" class="welcome-link" data-open-legal>Условия и конфиденциальность ›</button></div>
-<p class="welcome-note">Редакция от 03.12.2026 · проект для согласования. Сервис бесплатный, информационный, без гарантии точности маршрута или расписания.</p>
+<p class="welcome-note">Действует с 03.12.2026. Сервис бесплатный, информационный, без гарантии точности маршрута или расписания.</p>
 <button id="accept-agreement" class="welcome-primary" type="button">Принять</button>
 <button id="decline-agreement" class="welcome-secondary" type="button">Отказаться</button>
 </section>
@@ -231,7 +231,7 @@
         <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
-    <p class="version-tag">Версия V31 · 03.12.2026</p>
+    <p class="version-tag">Версия V32 · 03.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -254,16 +254,16 @@
             <h3>Условия использования аудиогида</h3>
             <p>Аудиогид показывает остановки маршрута 343Э и воспроизводит записи о местах по пути следования. Расписание и дорожная обстановка могут меняться.</p>
             <p>Воспроизведение записей на сайте доступно бесплатно. Разрешение на дальнейшее использование текстов, записей или музыки следует получать у авторов проекта.</p>
-            <p><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение (проект публичной оферты)</a> — полная редакция для согласования с правообладателями и школой.</p>
+            <p><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение (публичная оферта)</a> — действует с 03.12.2026.</p>
         </section>
         <section>
             <h3>Открытый исходный код и лицензия</h3>
-            <p>Исходный код веб-версии доступен в публичном репозитории https://s-smk17.github.io/project-343/. Для оригинального программного кода проекта предлагается открытая лицензия MIT. Она позволяет использовать, изменять и распространять код, в том числе в коммерческих целях, при сохранении уведомления об авторских правах и текста лицензии.</p>
-            <p><strong>Статус:</strong> лицензия активна.</p>
-            <p>Аудиозаписи, тексты экскурсий, музыка, изображения, транспортные данные, карты и другие сторонние материалы не входят в предлагаемую лицензию на код. Для них действуют собственные условия правообладателей.</p>
+            <p>Исходный код веб-версии доступен в публичном репозитории https://s-smk17.github.io/project-343/. Для оригинального программного кода веб-версии действует открытая лицензия MIT. Она позволяет использовать, изменять и распространять код, в том числе в коммерческих целях, при сохранении уведомления об авторских правах и текста лицензии.</p>
+            <p><strong>Статус:</strong> лицензия действует с 03.12.2026.</p>
+            <p>Аудиозаписи, тексты экскурсий, музыка, изображения, транспортные данные, карты и другие сторонние материалы не входят в лицензию на код. Для них действуют собственные условия правообладателей.</p>
             <ul>
                 <li><a href="https://github.com/s-smk17/project-343/blob/main/LICENSING.md" target="_blank" rel="noopener">Статус лицензирования проекта</a></li>
-                <li><a href="https://opensource.org/license/mit" target="_blank" rel="noopener">Текст предлагаемой лицензии MIT</a></li>
+                <li><a href="https://github.com/s-smk17/project-343/blob/main/LICENSE-MIT.txt" target="_blank" rel="noopener">Текст лицензии MIT</a></li>
             </ul>
         </section>
         <section>
@@ -695,7 +695,7 @@
         );
     }
 
-    const agreementKey='343e-agreement', agreementRevision='2026-12-03-draft-3';
+    const agreementKey='343e-agreement', agreementRevision='2026-12-03-active-1';
     const settingsAgreementStatus=document.getElementById('agreement-settings-status'), locationStatus=document.getElementById('location-settings-status'), locationToggle=document.getElementById('location-settings-toggle');
     let acceptedAgreement=null;
     const wasWithdrawn=location.hash==='#agreement-withdrawn';
