@@ -1,30 +1,526 @@
-<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Аудиогид 343Э</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><style>
-*{box-sizing:border-box}body{margin:0;font:15px sans-serif;background:#f4f4f4;color:#333}#start-screen{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;background:#f4f4f4;z-index:2000}h1{color:#007bff}#start-screen p{max-width:320px;line-height:1.5}button{border:0;border-radius:8px;background:#007bff;color:white;font-weight:bold;padding:14px;cursor:pointer}button:disabled{background:#ccc}#start{background:#28a745;border-radius:50px}#app{height:100dvh;display:flex;flex-direction:column}#map-wrap{flex:1;position:relative;min-height:0}#map{position:absolute;inset:0;background:#e8e8e8}#gps{position:absolute;z-index:1000;top:10px;left:50%;transform:translateX(-50%);background:#dc3545;color:white;border-radius:20px;padding:8px 16px;white-space:nowrap}#gps.on{background:#28a745}.controls{background:white;padding:15px;padding-bottom:calc(15px + env(safe-area-inset-bottom));box-shadow:0 -4px 15px #0002;text-align:center}.buttons{display:flex;gap:8px;margin-bottom:12px}.buttons button{flex:1}#play,#locate{flex:0 0 54px;background:white;color:#007bff;border:2px solid #007bff}#point{color:#007bff;font-weight:bold;margin:8px 0}#status{min-height:36px}small{color:#888}select{width:100%;padding:8px;margin-bottom:10px;border:1px solid #ddd;border-radius:8px;background:white;color:#333}.stop-marker{background:#007bff;color:white;border:2px solid white;border-radius:50%;text-align:center;line-height:26px;font-weight:bold;box-shadow:0 1px 5px #0005}.stop-marker.landmark{background:#e67e22}</style></head><body>
-<div id="start-screen"><h1>Аудиогид 343Э</h1><p>Разрешите доступ к местоположению для автоматического воспроизведения. Можно также выбирать остановки вручную.</p><button id="start">▶ Начать</button></div><main id="app"><div id="map-wrap"><div id="map"></div><div id="gps">GPS: ожидание</div></div><section class="controls"><select id="stations" aria-label="Остановка"></select><div class="buttons"><button id="prev">◀ Назад</button><button id="play" aria-label="Воспроизведение">▶</button><button id="next">Вперед ▶</button><button id="locate" aria-label="Мое местоположение">⌖</button></div><div id="status" role="status">Ожидание запуска</div><div id="point"></div><small>Версия V15</small></section></main>
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Аудиогид 343Э</title>
+    
+    <!-- ВСТАВЬТЕ СВОЙ API-КЛЮЧ ЯНДЕКСА -->
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU" type="text/javascript"></script>
+
+    <style>
+        html, body { height: 100%; margin: 0; padding: 0; font-family: sans-serif; overflow: hidden; background-color: #f4f4f4; }
+        #start-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #f4f4f4; z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; text-align: center; }
+        #start-screen h1 { color: #007bff; margin-bottom: 10px; }
+        #start-screen p { color: #555; margin-bottom: 30px; max-width: 300px; font-size: 15px; line-height: 1.4; }
+        .start-btn { padding: 15px 30px; font-size: 18px; border: none; border-radius: 50px; background: #28a745; color: white; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.2); cursor: pointer; }
+        .start-btn:active { background: #218838; transform: scale(0.98); }
+
+        #app-container { display: none; position: fixed; top: 0; bottom: 0; left: 0; right: 0; flex-direction: column; background: #fff; }
+        .gps-warning { background: #ffcccc; color: #900; padding: 10px; font-size: 14px; text-align: center; display: none; font-weight: bold; border-bottom: 2px solid #f00; z-index: 2000; flex-shrink: 0; }
+
+        .map-wrapper { flex: 1; position: relative; width: 100%; min-height: 0; }
+        #map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+
+        .gps-status { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
+        .gps-status.on { background: #28a745; color: white; }
+        .gps-status.off { background: #dc3545; color: white; }
+
+        .controls { flex-shrink: 0; background: #fff; width: 100%; box-sizing: border-box; z-index: 5000; position: relative; box-shadow: 0 -4px 15px rgba(0,0,0,0.15); padding: 15px; padding-bottom: calc(15px + env(safe-area-inset-bottom, 10px)); }
+        .btn-group { display: flex; gap: 8px; margin-bottom: 12px; align-items: stretch; width: 100%; box-sizing: border-box; }
+        
+        button.action-btn { padding: 14px 5px; font-size: 15px; border: none; border-radius: 8px; background: #007bff; color: white; font-weight: bold; display: flex; justify-content: center; align-items: center; box-sizing: border-box; }
+        button.action-btn:active { background: #0056b3; }
+        button.action-btn:disabled { background: #ccc; }
+
+        #btn-prev, #btn-next { flex: 1; }
+        #btn-audio, #btn-locate { flex: 0 0 54px; min-width: 54px; background: #fff; border: 2px solid #007bff; padding: 0; box-sizing: border-box; }
+        #btn-audio:active, #btn-locate:active { background: #e6f0ff; }
+        #btn-audio svg, #btn-locate svg { width: 24px; height: 24px; fill: #007bff; display: block; margin: 0 auto; }
+
+        .info { text-align: center; font-size: 14px; color: #333; margin-bottom: 5px; line-height: 1.4; }
+        .poi-title { font-weight: bold; color: #007bff; font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
+        .landmark-title { color: #e67e22 !important; }
+        
+        .version-tag { text-align: center; font-size: 10px; color: #aaa; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div id="start-screen">
+    <h1>Аудиогид 343Э</h1>
+    <p>Для работы приложения и воспроизведения аудио по GPS необходим доступ к вашему местоположению.</p>
+    <button class="start-btn" onclick="startApp()">▶ Разрешить GPS и начать</button>
+</div>
+
+<div id="app-container">
+    <div id="gps-warning" class="gps-warning">
+        Местоположение выключено. Для дальнейшего использования необходимо включить GPS.
+    </div>
+
+    <div class="map-wrapper">
+        <div id="map"></div>
+        <div id="gps-status" class="gps-status on">
+            <span id="gps-icon"></span>
+            <span id="gps-label">GPS включен</span>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="btn-group">
+            <button id="btn-prev" class="action-btn" disabled>◀ Назад</button>
+            <button id="btn-audio" class="action-btn" title="Пауза / Продолжить">
+                <svg viewBox="0 0 24 24" id="btn-audio-icon"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+            </button>
+            <button id="btn-next" class="action-btn" disabled>Вперед ▶</button>
+            <button id="btn-locate" class="action-btn" title="Вернуться на мое место">
+                <svg viewBox="0 0 24 24"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+            </button>
+        </div>
+        
+        <div class="info" id="status-text">Ожидание GPS...</div>
+        <div class="info">
+            <span id="current-poi" class="poi-title">Текущая: —</span>
+        </div>
+        <div class="version-tag">Версия V11 (Дата обновления: 26.11.2026, 17:25)</div>
+    </div>
+</div>
+
 <script>
-const REPO='https://api.github.com/repos/s-smk17/project-343/contents/fedor_andrey?ref=main';
-const BASE='https://raw.githubusercontent.com/s-smk17/project-343/main/fedor_andrey/';
-// Номер точки, название, широта, долгота, номер аудиофайла.
-const rows=[
-['1','Станция метро Проспект Ветеранов',59.841925,30.251472],['2','Улица Солдата Корзуна',59.833626,30.217203],['3','Проспект Маршала Жукова',59.833122,30.196659],['4','Авангардная улица',59.833096,30.181858],['5','Улица Пограничника Гарькавого',59.835494,30.146030],['6','Улица Пионерстроя',59.835505,30.128085],['7','Рогачёвский переулок',59.841970,30.130531],['8','Проспект Будённого',59.852752,30.089369,'8'],['8.5','Константиновский дворец',59.851541,30.058099,'8.5'],['9','Фронтовая улица',59.852910,30.036047,'9'],['10','Кропоткинская улица',59.854896,30.020567],['11','Улица Крылова',59.858147,30.004907,'11'],['11.3','Михайловская дача',null,null,'11.3'],['11.5','Александрия',null,null,'11.5'],['12','Константиновская улица – Николаевская больница',59.878519,29.920103,'12'],['12.5','Фонтаны',59.880040,29.909318,'12.5'],['13','Разводная улица',59.880977,29.902956,'13'],['14','Фабричная улица',59.883181,29.889367,'14'],['15','Посёлок Просвещения',59.894253,29.861075,'15'],['15.5','Мордвиновка (дополнительная запись)',null,null,'15.5'],['16','Мордвиновка',59.899376,29.827707,'16'],['17','Новогорская улица',59.899998,29.814455,'17'],['18','Улица Связи',59.897904,29.807719],['19','Улица Федюнинского',59.894654,29.796321,'19'],['20','Ораниенбаумский проспект / Улица Федюнинского, 31',59.900046,29.777662,'20'],['21','Улица Федюнинского / Улица Победы',59.903017,29.770512,'21'],['22','Швейцарская улица / Улица Победы',59.906088,29.772622,'22'],['23','Красноармейская улица',59.907723,29.774272,'23'],['24','Александровская улица',59.909975,29.774892,'24'],['25','Ломоносов – Владимирская улица',59.910435,29.769417,'25'],['26','Ломоносовская межрайонная больница',59.913697,29.767054,'26'],['27','Рынок',null,null,'26.5'],['28','Ломоносов – Вокзал',59.917927,29.767671,'27']];
-const $=id=>document.getElementById(id), audio=new Audio(), files=new Map();let idx=0,playing=-1,auto=true,gps=null,map=null,userMarker=null,token=0,loaded=false;const visited=new Set();
-const fallback={'9':'09 Фронтовая улица.mp3','11.5':'11.5 Александрия.mp3','26.5':'26.5 Рынок.mp3'};
-for(const [n,f] of Object.entries(fallback))files.set(n,BASE+encodeURIComponent(f));
-function number(name){const m=name.match(/^(\d+(?:\.\d+)?)\s/);return m?String(Number(m[1])):null}
-async function loadFiles(){try{const r=await fetch(REPO);if(!r.ok)throw Error(r.status);const list=await r.json();if(!Array.isArray(list))throw Error('Invalid list');for(const f of list){if(f.type==='file'&&/\.mp3$/i.test(f.name)&&number(f.name))files.set(number(f.name),BASE+encodeURIComponent(f.name));}loaded=true;$('status').textContent='Аудиозаписи загружены: '+files.size;}catch(e){$('status').textContent='Не удалось получить список аудио с GitHub. Доступны только подтверждённые имена.';}update();}
-rows.forEach((p,i)=>{const o=document.createElement('option');o.value=i;o.textContent=p[0]+' — '+p[1];$('stations').append(o)});
-function distance(a,b,c,d){const rad=Math.PI/180,x=Math.sin((c-a)*rad/2)**2+Math.cos(a*rad)*Math.cos(c*rad)*Math.sin((d-b)*rad/2)**2;return 6371000*2*Math.asin(Math.sqrt(Math.min(1,x)))}
-function nearest(){if(!gps)return -1;let best=-1,min=Infinity;rows.forEach((p,i)=>{if(p[2]===null)return;const d=distance(...gps,p[2],p[3]);if(d<min){min=d;best=i}});return best}
-function update(){const p=rows[idx];$('stations').value=idx;$('point').textContent=(auto&&gps?'Ближайшая: ':'Выбрана: ')+p[0]+' — '+p[1]+(gps&&p[2]!==null?' ('+Math.round(distance(...gps,p[2],p[3]))+' м)':'');$('prev').disabled=idx===0;$('next').disabled=idx===rows.length-1;$('play').textContent=audio.paused?'▶':'Ⅱ';}
-function stop(){token++;audio.pause();audio.removeAttribute('src');audio.load();playing=-1;update()}
-async function play(i){stop();const p=rows[i],url=files.get(p[4]);if(!url){$('status').textContent=loaded?'Для этой точки нет аудиозаписи.':'Аудиозапись недоступна: список файлов ещё не получен.';return}const t=token;playing=i;audio.src=url;try{await audio.play();if(t!==token)return;$('status').textContent='▶ '+p[1];visited.add(i)}catch(e){if(t!==token)return;$('status').textContent=e.name==='NotAllowedError'?'Нажмите ▶ для запуска звука.':'Не удалось воспроизвести запись.'}update()}
-function select(i){if(i<0||i>=rows.length)return;auto=false;idx=i;const p=rows[i];if(map&&p[2]!==null)map.setView([p[2],p[3]],15);update();play(i)}
-$('prev').onclick=()=>select(idx-1);$('next').onclick=()=>select(idx+1);$('stations').onchange=e=>select(Number(e.target.value));$('play').onclick=async()=>{if(!audio.paused){audio.pause();$('status').textContent='Пауза: '+rows[playing][1];update();return}if(playing<0||audio.ended){play(idx);return}try{await audio.play();visited.add(playing);$('status').textContent='▶ '+rows[playing][1]}catch(e){$('status').textContent='Не удалось запустить звук.'}update()};audio.onended=()=>{ $('status').textContent='Запись завершена';update()};audio.onplay=audio.onpause=update;audio.onerror=()=>{if(playing>=0)$('status').textContent='Ошибка загрузки аудио.'};
-function check(){if(!auto||!gps)return;const n=nearest();if(n<0)return;idx=n;update();const p=rows[n];if(distance(...gps,p[2],p[3])<=100&&files.has(p[4])&&!visited.has(n)&&playing!==n)play(n)}
-function marker(){if(!map||!gps)return;if(userMarker)userMarker.setLatLng(gps);else userMarker=L.circleMarker(gps,{radius:8,color:'#fff',weight:3,fillColor:'#dc3545',fillOpacity:1}).bindTooltip('Вы здесь').addTo(map)}
-function gpsUpdate(pos){const first=!gps;gps=[pos.coords.latitude,pos.coords.longitude];$('gps').className='on';$('gps').textContent='GPS включён';marker();if(map&&auto)map.setView(gps,first?16:map.getZoom());check()}
-function gpsError(){gps=null;$('gps').className='';$('gps').textContent='GPS недоступен';update()}
-$('locate').onclick=()=>{auto=true;if(gps){if(map)map.setView(gps,17);check()}else $('status').textContent='Ожидание GPS'};
-function initMap(){try{if(!window.L)throw Error('Leaflet unavailable');map=L.map('map').setView(gps||[rows[0][2],rows[0][3]],gps?16:10);map.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:19,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}).addTo(map);rows.forEach((p,i)=>{if(p[2]===null)return;const icon=L.divIcon({className:'stop-marker'+(p[0].includes('.')?' landmark':''),html:p[0],iconSize:[30,30],iconAnchor:[15,15]});L.marker([p[2],p[3]],{icon}).addTo(map).bindTooltip(p[1]).on('click',()=>select(i))});map.on('dragstart',()=>{auto=false;update()});marker();map.invalidateSize()}catch(e){$('map').textContent='Карта недоступна. Выберите остановку вручную.'}}
-$('start').onclick=()=>{$('start-screen').style.display='none';update();initMap();loadFiles().then(check);if(navigator.geolocation)navigator.geolocation.watchPosition(gpsUpdate,gpsError,{enableHighAccuracy:true,maximumAge:5000,timeout:30000});else gpsError()};update();
-</script></body></html>
+    const AUDIO_BASE_URL = "https://raw.githubusercontent.com/s-smk17/project-343/main/fedor_andrey/";
+
+    const POINTS = [
+        { num: "1", name: "Станция метро Проспект Ветеранов", lat: 59.841925, lng: 30.251472, audioFile: null },
+        { num: "2", name: "Улица Солдата Корзуна", lat: 59.833626, lng: 30.217203, audioFile: null },
+        { num: "3", name: "Проспект Маршала Жукова", lat: 59.833122, lng: 30.196659, audioFile: null },
+        { num: "4", name: "Авангардная улица", lat: 59.833096, lng: 30.181858, audioFile: null },
+        { num: "5", name: "Улица Пограничника Гарькавого", lat: 59.835494, lng: 30.146030, audioFile: null },
+        { num: "6", name: "Улица Пионерстроя", lat: 59.835505, lng: 30.128085, audioFile: null },
+        { num: "7", name: "Рогачёвский переулок", lat: 59.841970, lng: 30.130531, audioFile: null },
+        { num: "8", name: "Проспект Будённого", lat: 59.852752, lng: 30.089369, audioFile: "08 начало о проекте, проспект Буденного.mp3" },
+        { num: "8.5", name: "Константиновский дворец", lat: 59.851541, lng: 30.058099, isLandmark: true, audioFile: "08.5 продолжение Константиновский дворец).mp3" },
+        { num: "9", name: "Фронтовая улица", lat: 59.852910, lng: 30.036047, audioFile: "09 Фронтовая улица.mp3" },
+        { num: "10", name: "Кропоткинская улица", lat: 59.854896, lng: 30.020567, audioFile: null },
+        { num: "11", name: "Улица Крылова", lat: 59.858147, lng: 30.004907, audioFile: "11 остановка от ул. Крылова до Николаевской больницы.mp3" },
+        { num: "12", name: "Константиновская улица – Николаевская больница", lat: 59.878519, lng: 29.920103, audioFile: "12 Николаевская больница.mp3" },
+        { num: "12.5", name: "Фонтаны", lat: 59.880040, lng: 29.909318, isLandmark: true, audioFile: "12.5 о Фонтанах (до Разводной улицы).mp3" },
+        { num: "13", name: "Разводная улица", lat: 59.880977, lng: 29.902956, audioFile: "13 остановка О часовом заводе Ракета (от Разводной до Фабричной).mp3" },
+        { num: "14", name: "Фабричная улица", lat: 59.883181, lng: 29.889367, audioFile: "14 остановка Фабричная улица.mp3" },
+        { num: "15", name: "Посёлок Просвещения", lat: 59.894253, lng: 29.861075, audioFile: "15 остановка Мордвиновка.mp3" },
+        { num: "16", name: "Мордвиновка", lat: 59.899376, lng: 29.827707, audioFile: "16 остановка Новогорская улица.mp3" },
+        { num: "17", name: "Новогорская улица", lat: 59.899998, lng: 29.814455, audioFile: "17 остановка Ул. Связи.mp3" },
+        { num: "18", name: "Улица Связи", lat: 59.897904, lng: 29.807719, audioFile: "18 остановка ул. Федюнинского.mp3" },
+        { num: "19", name: "Улица Федюнинского", lat: 59.894654, lng: 29.796321, audioFile: "19 остановка Ораниенбаумский проспект.mp3" },
+        { num: "20", name: "Ораниенбаумский проспект / Улица Федюнинского, 31", lat: 59.900046, lng: 29.777662, audioFile: "20 ост ул Федюнинского-ул Победы.mp3" },
+        { num: "21", name: "Улица Федюнинского / Улица Победы", lat: 59.903017, lng: 29.770512, audioFile: "21 остановка Швейцарская ул - Победы.mp3" },
+        { num: "22", name: "Швейцарская улица / Улица Победы", lat: 59.906088, lng: 29.772622, audioFile: "22 остановка Красноармейская ул.mp3" },
+        { num: "23", name: "Красноармейская улица", lat: 59.907723, lng: 29.774272, audioFile: "23 остановка Александровская улица.mp3" },
+        { num: "24", name: "Александровская улица", lat: 59.909975, lng: 29.774892, audioFile: "24 остановка Владимирская улица.mp3" },
+        { num: "25", name: "Ломоносов – Владимирская улица", lat: 59.910435, lng: 29.769417, audioFile: "25 остановка Межрайонная Ломоносовская больница.mp3" },
+        { num: "26", name: "Ломоносовская межрайонная больница", lat: 59.913697, lng: 29.767054, audioFile: "26 остановка Рынок.mp3" },
+        { num: "27", name: "Ломоносов – Вокзал", lat: 59.917927, lng: 29.767671, audioFile: "27 остановка Ломоносов, вокзал.mp3" }
+    ];
+
+    const DEFAULT_LAT = 59.841925; 
+    const DEFAULT_LNG = 30.251472;
+    const CHECK_INTERVAL = 10000; 
+    const TRIGGER_RADIUS = 100;
+    const FOLLOW_INTERVAL = 4000;
+    const PAN_DURATION = 3000;
+
+    let currentIndex = 0;
+    let currentGpsLat = DEFAULT_LAT;
+    let currentGpsLng = DEFAULT_LNG;
+    let gpsAvailable = false;
+    let isAutoMode = true;
+    let firstGpsReceived = false;
+    let lastPlayedIndex = -1;
+    let gpsWatchStarted = false;
+    let isFading = false;
+
+    let map;
+    let routeMarkers = [];
+    let userPlacemark = null;
+    let audioPlayer = new Audio();
+    
+    const statusText = document.getElementById('status-text');
+    const currentPoiText = document.getElementById('current-poi');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnLocate = document.getElementById('btn-locate');
+    const btnAudio = document.getElementById('btn-audio');
+    const btnAudioIcon = document.getElementById('btn-audio-icon');
+    const gpsWarning = document.getElementById('gps-warning');
+    const gpsStatusBar = document.getElementById('gps-status');
+    const gpsIcon = document.getElementById('gps-icon');
+    const gpsLabel = document.getElementById('gps-label');
+
+    const svgGpsOn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
+    const svgGpsOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/><line x1="1" y1="1" x2="23" y2="23" stroke="white" stroke-width="3"/></svg>';
+    const svgPause = '<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+    const svgPlay = '<path d="M8 5v14l11-7z"/>';
+
+    // ================== GPS: сначала точный, затем по Wi-Fi и сети ==================
+    function startGps() {
+        if (!navigator.geolocation) {
+            statusText.textContent = 'Браузер не поддерживает геолокацию.';
+            return;
+        }
+        statusText.textContent = 'Поиск спутников GPS (до 20 сек)...';
+        navigator.geolocation.getCurrentPosition(onFirstGps, function (err) {
+            if (err.code === 3 || err.code === 2) {
+                statusText.textContent = 'Точный GPS недоступен, пробуем по Wi-Fi и сети...';
+                navigator.geolocation.getCurrentPosition(onFirstGps, function (err2) {
+                    onGpsError(err2);
+                    startWatchGps();
+                }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
+            } else {
+                onGpsError(err);
+                startWatchGps();
+            }
+        }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+    }
+
+    function startWatchGps() {
+        if (gpsWatchStarted) return;
+        gpsWatchStarted = true;
+        navigator.geolocation.watchPosition(onGpsUpdate, function () {
+            gpsAvailable = false;
+            gpsStatusBar.className = 'gps-status off';
+            gpsIcon.innerHTML = svgGpsOff;
+            gpsLabel.textContent = "GPS потерян";
+        }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+    }
+
+    // Плавное следование карты за пользователем, как в навигаторе
+    function followCenter() {
+        if (!isAutoMode || !gpsAvailable || !map || isFading) return;
+        try {
+            map.panTo([currentGpsLat, currentGpsLng], { smooth: true, duration: PAN_DURATION });
+        } catch (e) { console.log('panTo skip'); }
+    }
+
+    function startApp() {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('app-container').style.display = 'flex';
+
+        try {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            if (AudioContext) {
+                const ctx = new AudioContext();
+                if (ctx.state === 'suspended') ctx.resume();
+            }
+        } catch(e) { console.log("Audio unlock skipped"); }
+
+        try {
+            ymaps.ready(function () {
+                map = new ymaps.Map("map", {
+                    center: [DEFAULT_LAT, DEFAULT_LNG],
+                    zoom: 10,
+                    controls: ['zoomControl']
+                });
+
+                drawMapRoute();
+                updateUI(false);
+
+                if (firstGpsReceived) {
+                    map.setCenter([currentGpsLat, currentGpsLng], 16);
+                }
+                
+                setTimeout(function () {
+                    if (map) map.container.fitToViewport();
+                }, 300);
+            });
+        } catch(e) {
+            console.log('Ошибка карты: ' + e);
+            statusText.textContent = 'Карта не загрузилась, но GPS и аудио работают.';
+        }
+
+        try {
+            startGps();
+        } catch(e) {
+            console.log('Ошибка GPS: ' + e);
+        }
+
+        setInterval(checkLocationAndPlay, CHECK_INTERVAL);
+        setInterval(followCenter, FOLLOW_INTERVAL);
+    }
+
+    // ПАУЗА / ПРОДОЛЖИТЬ
+    btnAudio.addEventListener('click', function () {
+        toggleAudio();
+    });
+
+    function toggleAudio() {
+        if (!audioPlayer.src) {
+            statusText.textContent = 'Аудио ещё не выбрано. Нажмите на метку на карте или доедьте до остановки.';
+            return;
+        }
+        if (audioPlayer.paused) {
+            audioPlayer.play().then(function () {
+                statusText.textContent = '▶ Играет: ' + POINTS[currentIndex].name;
+                btnAudioIcon.innerHTML = svgPause;
+            }).catch(function (e) {
+                console.warn('Ошибка аудио: ' + e);
+                statusText.textContent = 'Не удалось включить звук. Нажмите ещё раз.';
+            });
+        } else {
+            audioPlayer.pause();
+            statusText.textContent = '⏸ Пауза: ' + POINTS[currentIndex].name;
+            btnAudioIcon.innerHTML = svgPlay;
+        }
+    }
+
+    // КНОПКА "НАЙТИ МЕНЯ" — возвращает плавное слежение
+    btnLocate.addEventListener('click', function () {
+        if (gpsAvailable && map) {
+            isAutoMode = true;
+            currentIndex = findNearestPointIndex(currentGpsLat, currentGpsLng);
+            updateUI(false);
+            map.setCenter([currentGpsLat, currentGpsLng], 17);
+            statusText.textContent = 'Слежение включено: карта следует за вами.';
+        } else {
+            statusText.textContent = 'Ожидание сигнала GPS...';
+        }
+    });
+
+    function drawMapRoute() {
+        if (!map) return;
+        map.geoObjects.removeAll();
+        routeMarkers = [];
+
+        POINTS.forEach(function (p, idx) {
+            let iconPreset = p.isLandmark ? "islands#orangeIcon" : "islands#blueIcon";
+            const placemark = new ymaps.Placemark([p.lat, p.lng], {
+                iconContent: p.num,
+                balloonContent: '<b>' + p.num + '. ' + p.name + '</b>',
+                hintContent: p.name
+            }, {
+                preset: iconPreset
+            });
+
+            placemark.events.add('click', function () {
+                isAutoMode = false; 
+                currentIndex = idx;      
+                updateUI(true);          
+                playAudio(currentIndex);
+                lastPlayedIndex = currentIndex;
+            });
+
+            map.geoObjects.add(placemark);
+            routeMarkers.push(placemark);
+        });
+    }
+
+    function onFirstGps(position) {
+        gpsAvailable = true;
+        gpsWarning.style.display = 'none';
+        gpsStatusBar.className = 'gps-status on';
+        gpsIcon.innerHTML = svgGpsOn;
+        gpsLabel.textContent = "GPS включен";
+
+        currentGpsLat = position.coords.latitude;
+        currentGpsLng = position.coords.longitude;
+
+        if (!firstGpsReceived) {
+            firstGpsReceived = true;
+            setInitialLocation(currentGpsLat, currentGpsLng);
+        }
+
+        startWatchGps();
+    }
+
+    function onGpsUpdate(position) {
+        gpsAvailable = true;
+        gpsWarning.style.display = 'none';
+        gpsStatusBar.className = 'gps-status on';
+        gpsIcon.innerHTML = svgGpsOn;
+        gpsLabel.textContent = "GPS включен";
+
+        currentGpsLat = position.coords.latitude; 
+        currentGpsLng = position.coords.longitude;
+
+        if (!firstGpsReceived) {
+            firstGpsReceived = true;
+            setInitialLocation(currentGpsLat, currentGpsLng);
+        }
+
+        if (map) {
+            if (userPlacemark) {
+                userPlacemark.geometry.setCoordinates([currentGpsLat, currentGpsLng]);
+            } else {
+                userPlacemark = new ymaps.Placemark([currentGpsLat, currentGpsLng], {
+                    hintContent: 'Вы здесь'
+                }, {
+                    preset: 'islands#redDotIcon'
+                });
+                map.geoObjects.add(userPlacemark);
+            }
+        }
+        
+        if (isAutoMode) {
+             updateUI(false);
+        }
+    }
+
+    function onGpsError(error) {
+        gpsAvailable = false;
+        gpsStatusBar.className = 'gps-status off';
+        gpsIcon.innerHTML = svgGpsOff;
+        gpsLabel.textContent = "GPS выключен";
+
+        let reason = 'Неизвестная ошибка GPS';
+        if (error.code === 1) {
+            reason = 'Доступ запрещён. Разрешите местоположение для сайта (значок замка в адресной строке) И включите геолокацию в шторке телефона.';
+            gpsWarning.style.display = 'block';
+        } else if (error.code === 2) {
+            reason = 'Местоположение недоступно: включите геолокацию в шторке и выйдите на открытое место.';
+        } else if (error.code === 3) {
+            reason = 'Долго нет сигнала. Подождите на улице или обновите страницу.';
+        }
+        statusText.textContent = reason + ' (код ' + error.code + ')';
+    }
+
+    function findNearestPointIndex(lat, lng) {
+        let minDist = Infinity;
+        let nearestIdx = 0;
+        POINTS.forEach(function (p, idx) {
+            const d = getDistance(lat, lng, p.lat, p.lng);
+            if (d < minDist) { minDist = d; nearestIdx = idx; }
+        });
+        return nearestIdx;
+    }
+
+    function setInitialLocation(lat, lng) {
+        currentIndex = findNearestPointIndex(lat, lng);
+        updateUI(false); 
+        if (map) {
+            map.setCenter([lat, lng], 16);
+        }
+        statusText.textContent = 'Маршрут синхронизирован';
+    }
+
+    function playAudio(index) {
+        const point = POINTS[index];
+        if (!point.audioFile) {
+            statusText.textContent = 'Для точки ' + point.num + ' аудио не найдено.';
+            btnAudioIcon.innerHTML = svgPlay;
+            return;
+        }
+        isFading = false;
+        audioPlayer.pause();
+        audioPlayer.currentTime = 0;
+        audioPlayer.volume = 1;
+        const encodedFileName = encodeURIComponent(point.audioFile);
+        const audioUrl = AUDIO_BASE_URL + encodedFileName;
+        audioPlayer.src = audioUrl;
+        audioPlayer.play().then(function () {
+            statusText.textContent = '▶ Играет: ' + point.name;
+            btnAudioIcon.innerHTML = svgPause;
+        }).catch(function (e) {
+            console.warn('Ошибка аудио: ' + audioUrl, e);
+            statusText.textContent = 'Нажмите кнопку паузы, чтобы разрешить звук.';
+        });
+    }
+
+    // Плавный переход: тихо затухаем и включаем новую дорожку
+    function fadeOutAndPlay(nextIndex) {
+        if (audioPlayer.paused || !audioPlayer.src) {
+            playAudio(nextIndex);
+            return;
+        }
+        isFading = true;
+        statusText.textContent = 'Плавно переходим к новой остановке...';
+        const fadeTimer = setInterval(function () {
+            let v = audioPlayer.volume - 0.08;
+            if (v <= 0.05) {
+                clearInterval(fadeTimer);
+                audioPlayer.pause();
+                audioPlayer.currentTime = 0;
+                audioPlayer.volume = 1;
+                isFading = false;
+                playAudio(nextIndex);
+            } else {
+                audioPlayer.volume = v;
+            }
+        }, 150);
+    }
+
+    function checkLocationAndPlay() {
+        if (!gpsAvailable || !isAutoMode) return; 
+        
+        let nearestIdx = findNearestPointIndex(currentGpsLat, currentGpsLng);
+        let dist = getDistance(currentGpsLat, currentGpsLng, POINTS[nearestIdx].lat, POINTS[nearestIdx].lng);
+        
+        if (dist <= TRIGGER_RADIUS && lastPlayedIndex !== nearestIdx) {
+            currentIndex = nearestIdx;
+            if (POINTS[nearestIdx].audioFile) {
+                fadeOutAndPlay(nearestIdx);
+                lastPlayedIndex = nearestIdx;
+            }
+            updateUI(false);
+        } 
+        else if (nearestIdx !== currentIndex) {
+            currentIndex = nearestIdx;
+            updateUI(false);
+        } 
+        else {
+            updateUI(false);
+        }
+    }
+
+    function updateUI(centerMap) {
+        if (POINTS.length === 0) return;
+        
+        const point = POINTS[currentIndex];
+        
+        let prefix = isAutoMode ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
+        let distText = '';
+        
+        if (gpsAvailable) {
+            const dist = getDistance(currentGpsLat, currentGpsLng, point.lat, point.lng);
+            distText = ' (' + Math.round(dist) + ' м)';
+        }
+
+        if (point.isLandmark) {
+            currentPoiText.innerHTML = '<span class="poi-title landmark-title">' + prefix + '★ ' + point.num + ' — ' + point.name + distText + '</span>';
+        } else {
+            currentPoiText.innerHTML = '<span class="poi-title">' + prefix + point.num + '. ' + point.name + distText + '</span>';
+        }
+        
+        btnPrev.disabled = (currentIndex === 0);
+        btnNext.disabled = (currentIndex === POINTS.length - 1);
+        
+        if (centerMap && map) {
+            map.setCenter([point.lat, point.lng], 15);
+        }
+    }
+
+    btnNext.addEventListener('click', function () {
+        if (currentIndex < POINTS.length - 1) { 
+            isAutoMode = false; 
+            currentIndex++; 
+            updateUI(true); 
+            playAudio(currentIndex);
+            lastPlayedIndex = currentIndex;
+        }
+    });
+
+    btnPrev.addEventListener('click', function () {
+        if (currentIndex > 0) { 
+            isAutoMode = false; 
+            currentIndex--; 
+            updateUI(true); 
+            playAudio(currentIndex);
+            lastPlayedIndex = currentIndex;
+        }
+    });
+
+    function getDistance(lat1, lon1, lat2, lon2) {
+        const R = 6371000; const dLat = (lat2 - lat1) * Math.PI / 180; const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); return R * c;
+    }
+</script>
+</body>
+</html>
