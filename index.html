@@ -45,9 +45,6 @@
         .poi-title { font-weight: bold; color: #007bff; font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
         .landmark-title { color: #e67e22 !important; }
         
-        .audio-tracks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0; }
-        .audio-tracks:empty { display: none; }
-        .audio-tracks button { padding: 7px 12px; }
         #audio-player { text-align: center; margin: 8px 0; }
         #stop-audio { display: block; width: 100%; max-width: 440px; height: 40px; margin: 0 auto; }
 
@@ -58,8 +55,8 @@
 
 <div id="start-screen">
     <h1>Аудиогид 343Э</h1>
-    <p>Геолокация помогает автоматически выбрать ближайшую остановку.</p>
-    <button class="start-btn" onclick="startApp()">▶ Начать</button>
+    <p>Разрешите геолокацию, чтобы записи запускались рядом с остановками.</p>
+    <button class="start-btn" onclick="startApp()">▶ Начать аудиогид</button>
 </div>
 
 <div id="app-container">
@@ -85,13 +82,12 @@
         <div class="info">
             <span id="current-poi" class="poi-title">Текущая: —</span>
         </div>
-        <div class="audio-tracks" id="audio-tracks"></div>
         <div id="audio-player" hidden>
             <div class="info" id="audio-title"></div>
             <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
             <div class="info" id="audio-error" role="status" hidden></div>
         </div>
-        <div class="version-tag">Версия V19 (Дата обновления: 03.12.2026, 13:45)</div>
+        <div class="version-tag">Версия V20 (Дата обновления: 03.12.2026, 13:49)</div>
     </div>
 </div>
 
@@ -364,6 +360,8 @@
     const DEFAULT_LAT = 59.841925; 
     const DEFAULT_LNG = 30.251472;
     const PRECISE_ACCURACY = 75;
+    const AUDIO_START_RADIUS = 100;
+    const AUDIO_RESET_RADIUS = 150;
     const MAX_POSITION_AGE = 45000;
     const FALLBACK_DELAY = 8000;
     const RETRY_INTERVAL = 30000;
@@ -392,13 +390,14 @@
     const gpsStatusBar = document.getElementById('gps-status');
     const gpsIcon = document.getElementById('gps-icon');
     const gpsLabel = document.getElementById('gps-label');
-    const audioTracks = document.getElementById('audio-tracks');
     const audioPlayer = document.getElementById('audio-player');
     const audioTitle = document.getElementById('audio-title');
     const stopAudio = document.getElementById('stop-audio');
     const audioError = document.getElementById('audio-error');
-    let displayedAudioPoint = null;
-    let playingTrack = null;
+    let autoAudioPoint = null;
+    let playingPoint = null;
+    let playingTrackIndex = 0;
+    let audioRequest = 0;
 
     const svgGpsOn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
     const svgGpsOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/><line x1="1" y1="1" x2="23" y2="23" stroke="white" stroke-width="3"/></svg>';
@@ -475,6 +474,10 @@
         appStarted = true;
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
+
+        // Prepare the player during the user's click, before GPS returns a position.
+        stopAudio.src = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+        stopAudio.play().catch(() => {});
         startGps(true);
 
         const mapsScript = document.getElementById('maps-api');
@@ -537,7 +540,15 @@
         isAutoMode = false;
         centerOnLocation = false;
         currentIndex = index;
+        autoAudioPoint = null;
         updateUI(true);
+        const point = POINTS[index];
+        if (STOP_AUDIO[point.num]) {
+            if (point !== playingPoint || stopAudio.ended || stopAudio.error) playAudioTrack(point, 0);
+            else if (stopAudio.paused) resumeAudio();
+        } else {
+            clearAudio();
+        }
     }
 
     function drawMapRoute() {
@@ -665,7 +676,9 @@
 
         if (isAutoMode) {
             if (precise) {
-                currentIndex = findNearestPointIndex(position.coords.latitude, position.coords.longitude);
+                const { latitude, longitude } = position.coords;
+                currentIndex = findNearestPointIndex(latitude, longitude);
+                if (!document.hidden) updateAutomaticAudio(latitude, longitude);
             }
             updateUI(false);
         }
@@ -708,35 +721,63 @@
     }
 
     stopAudio.addEventListener('error', () => {
-        showAudioError('Не удалось загрузить запись. Проверьте соединение и попробуйте снова.');
+        if (playingPoint && stopAudio.error) {
+            showAudioError('Не удалось загрузить запись. Проверьте соединение и выберите остановку ещё раз.');
+        }
     });
 
-    function playStopAudio(point, track) {
-        audioPlayer.hidden = false;
+    stopAudio.addEventListener('playing', () => {
         audioError.hidden = true;
-        audioTitle.textContent = track.label || point.name;
-        if (playingTrack !== track || stopAudio.error) {
-            stopAudio.src = track.path.split('/').map(encodeURIComponent).join('/');
+    });
+
+    stopAudio.addEventListener('ended', () => {
+        if (playingPoint && stopAudio.ended && playingTrackIndex + 1 < STOP_AUDIO[playingPoint.num].length) {
+            playAudioTrack(playingPoint, playingTrackIndex + 1);
         }
-        playingTrack = track;
+    });
+
+    function resumeAudio() {
+        const request = ++audioRequest;
+        audioError.hidden = true;
         stopAudio.play().catch(error => {
-            if (playingTrack !== track || error.name === 'AbortError' || stopAudio.error) return;
-            showAudioError('Не удалось запустить запись. Нажмите кнопку воспроизведения в плеере.');
+            if (request !== audioRequest || error.name === 'AbortError' || stopAudio.error) return;
+            showAudioError(error.name === 'NotAllowedError'
+                ? 'Браузер заблокировал автоматический запуск. Нажмите ▶ в плеере.'
+                : 'Не удалось запустить запись. Нажмите ▶ в плеере.');
         });
     }
 
-    function showStopAudio(point) {
-        if (displayedAudioPoint === point.num) return;
-        displayedAudioPoint = point.num;
-        audioTracks.replaceChildren();
-        for (const track of STOP_AUDIO[point.num] || []) {
-            const button = document.createElement('button');
-            button.type = 'button';
-            button.className = 'action-btn';
-            button.textContent = track.label ? 'Слушать · ' + track.label : 'Слушать';
-            button.addEventListener('click', () => playStopAudio(point, track));
-            audioTracks.appendChild(button);
+    function playAudioTrack(point, trackIndex) {
+        playingPoint = point;
+        playingTrackIndex = trackIndex;
+        const track = STOP_AUDIO[point.num][trackIndex];
+        audioPlayer.hidden = false;
+        audioTitle.textContent = track.label || point.name;
+        stopAudio.src = track.path.split('/').map(encodeURIComponent).join('/');
+        resumeAudio();
+    }
+
+    function clearAudio() {
+        if (!playingPoint) return;
+        audioRequest++;
+        playingPoint = null;
+        stopAudio.pause();
+        stopAudio.removeAttribute('src');
+        stopAudio.load();
+        audioPlayer.hidden = true;
+        audioError.hidden = true;
+    }
+
+    function updateAutomaticAudio(lat, lng) {
+        if (autoAudioPoint && getDistance(lat, lng, autoAudioPoint.lat, autoAudioPoint.lng) > AUDIO_RESET_RADIUS) {
+            autoAudioPoint = null;
         }
+        const point = POINTS[currentIndex];
+        if (point === autoAudioPoint || !STOP_AUDIO[point.num] ||
+            getDistance(lat, lng, point.lat, point.lng) > AUDIO_START_RADIUS) return;
+
+        autoAudioPoint = point;
+        if (point !== playingPoint || stopAudio.ended) playAudioTrack(point, 0);
     }
 
     function updateUI(centerMap) {
@@ -762,8 +803,6 @@
             currentPoiText.innerHTML = '<span class="poi-title">' + prefix + point.num + '. ' + point.name + distText + '</span>';
         }
         
-        showStopAudio(point);
-
         btnPrev.disabled = (currentIndex === 0);
         btnNext.disabled = (currentIndex === POINTS.length - 1);
         
