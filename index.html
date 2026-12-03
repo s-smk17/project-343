@@ -79,7 +79,7 @@
         .icon-button:hover, .icon-button:active { background: var(--tint); }
         .icon-button:focus-visible, .theme-options input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         .icon-button svg { width: 22px; height: 22px; }
-        #settings { width: min(340px, calc(100% - 32px)); box-sizing: border-box; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px #0005; }
+        #settings { width: min(340px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px #0005; }
         #settings::backdrop { background: #0f172a80; }
         .settings-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
         .settings-header h2 { margin: 0; font-size: 21px; }
@@ -88,6 +88,10 @@
         .theme-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
         .theme-options label:hover { background: var(--tint); }
         .theme-options input { margin: 0; accent-color: var(--accent); }
+        .settings-help { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+        .settings-help summary { padding: 8px 0; cursor: pointer; }
+        .settings-help p { margin: 4px 0 10px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+        .settings-link { display: inline-block; margin-top: 8px; color: var(--accent); font-size: 14px; }
         .version-tag { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
     </style>
 </head>
@@ -160,7 +164,14 @@
         <label><input type="radio" name="app-theme" value="dark"> Тёмная</label>
         <label><input type="radio" name="app-theme" value="system" checked> Как на устройстве</label>
     </fieldset>
-    <p class="version-tag">Версия V24 · 03.12.2026, 14:14</p>
+    <details class="settings-help">
+        <summary>Как разрешить геолокацию</summary>
+        <p>Разрешите местоположение этому сайту в браузере.</p>
+        <p>На Android откройте «Настройки → Приложения → ваш браузер → Разрешения → Местоположение». Включите точное местоположение, если этот пункт есть.</p>
+        <p>Вернитесь в аудиогид и нажмите «Найти меня».</p>
+    </details>
+    <a class="settings-link" href="https://yandex.ru/legal/maps_api/ru/" target="_blank" rel="noopener">Условия использования API Яндекс Карт</a>
+    <p class="version-tag">Версия V25 · 03.12.2026, 14:21</p>
 </dialog>
 
 <script>
@@ -726,7 +737,7 @@
             stopGps();
             gpsPosition = null;
             gpsBlocked = true;
-            gpsError = 'Разрешите местоположение для этого сайта. На Android проверьте «Настройки → Приложения → ваш браузер (например, Яндекс Браузер) → Разрешения → Местоположение». Включите точное местоположение, если этот пункт есть, и нажмите «Найти меня».';
+            gpsError = 'Разрешите местоположение для этого сайта. Инструкция — в настройках.';
         } else if (error.code === 3) {
             gpsError = 'Браузер не успел определить координаты. Поиск продолжается.';
         } else {
