@@ -153,14 +153,6 @@
 <button id="accept-agreement" class="welcome-primary" type="button">Принять</button>
 <button id="decline-agreement" class="welcome-secondary" type="button">Отказаться</button>
 </section>
-<section id="returning-step" hidden aria-labelledby="returning-title">
-<h2 id="returning-title">Начать экскурсию</h2>
-<p>Условия уже приняты. Повторно подтверждать их не требуется.</p>
-<button id="resume-guide" class="welcome-primary" type="button">Начать аудиогид</button>
-<button id="change-location-choice" class="welcome-secondary" type="button">Настроить геолокацию</button>
-<button class="welcome-link" type="button" data-open-legal>Условия и конфиденциальность</button>
-<button id="withdraw-before-start" class="welcome-link" type="button">Отозвать согласие</button>
-</section>
 <section id="location-step" hidden aria-labelledby="location-step-title">
 <h2 id="location-step-title">Местоположение</h2>
 <p>Разрешите определять ваше местоположение для выбора ближайшей остановки и автоматического запуска аудио. Координаты не записываются в историю сайта; картографический сервис может получать данные при отображении позиции.</p>
@@ -239,7 +231,7 @@
         <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
-    <p class="version-tag">Версия V33 · 03.12.2026</p>
+    <p class="version-tag">Версия V34 · 03.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -694,7 +686,7 @@
     let acceptedAgreement=null;
     const wasWithdrawn=location.hash==='#agreement-withdrawn';
     try { if(!wasWithdrawn){const saved=JSON.parse(localStorage.getItem(agreementKey)||'null'); if(saved && saved.revision===agreementRevision && typeof saved.acceptedAt==='string' && Number.isFinite(Date.parse(saved.acceptedAt))) acceptedAgreement=saved;} } catch {}
-    function showWelcomeStep(id){for(const step of ['terms-step','returning-step','location-step','declined-step']) document.getElementById(step).hidden=step!==id;}
+    function showWelcomeStep(id){for(const step of ['terms-step','location-step','declined-step']) document.getElementById(step).hidden=step!==id;}
     function syncAgreement(){
         settingsAgreementStatus.textContent=acceptedAgreement?'Условия приняты: '+new Date(acceptedAgreement.acceptedAt).toLocaleString('ru-RU'):'Условия не приняты.';
         locationStatus.textContent=locationEnabled?'Геолокация включена.':'Геолокация отключена.';
@@ -708,15 +700,13 @@
         acceptedAgreement.locationEnabled = enabled === true;
         try { localStorage.setItem(agreementKey,JSON.stringify(acceptedAgreement)); } catch {}
     }
-    function initialWelcomeStep() {
-        if (wasWithdrawn) return 'declined-step';
-        if (!acceptedAgreement) return 'terms-step';
-        return typeof acceptedAgreement.locationEnabled === 'boolean' ? 'returning-step' : 'location-step';
-    }
-    showWelcomeStep(initialWelcomeStep());syncAgreement();
-    document.getElementById('resume-guide').addEventListener('click',()=>startApp(acceptedAgreement?.locationEnabled === true));
-    document.getElementById('change-location-choice').addEventListener('click',()=>showWelcomeStep('location-step'));
-    document.getElementById('withdraw-before-start').addEventListener('click',declineAgreement);
+    // Returning visitors with a saved agreement go straight to the map.
+    // Keep the first-time location choice separate from the agreement.
+    if (wasWithdrawn) showWelcomeStep('declined-step');
+    else if (!acceptedAgreement) showWelcomeStep('terms-step');
+    else if (typeof acceptedAgreement.locationEnabled !== 'boolean') showWelcomeStep('location-step');
+    else showWelcomeStep(null);
+    syncAgreement();
     document.getElementById('accept-agreement').addEventListener('click',()=>{acceptedAgreement={revision:agreementRevision,acceptedAt:new Date().toISOString()};try{localStorage.setItem(agreementKey,JSON.stringify(acceptedAgreement))}catch{} history.replaceState(null,'',location.pathname+location.search);syncAgreement();showWelcomeStep('location-step');});
     document.getElementById('decline-agreement').addEventListener('click',declineAgreement);
     document.getElementById('cancel-start').addEventListener('click',declineAgreement);
@@ -727,16 +717,19 @@
     function enableLocation(){if(!appStarted||!acceptedAgreement)return;if(!locationEnabled&&!window.confirm('Разрешить аудиогиду определять ваше местоположение для выбора остановок и отображения позиции на Яндекс Картах?'))return;locationEnabled=true;saveLocationChoice(true);isAutoMode=true;centerOnLocation=true;syncAgreement();startGps(true);}
     function disableLocation(){locationEnabled=false;saveLocationChoice(false);stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}
     locationToggle.addEventListener('click',()=>locationEnabled?disableLocation():enableLocation());
-    function startApp(useLocation){
+    function startApp(useLocation, userInitiated = true){
         if(appStarted||!acceptedAgreement)return;
         locationEnabled=useLocation===true;saveLocationChoice(locationEnabled);syncAgreement();
         appStarted = true;
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
 
-        // Prepare the player during the user's click, before GPS returns a position.
-        stopAudio.src = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
-        stopAudio.play().catch(() => {});
+        // Only try to unlock audio during a user gesture. On automatic entry,
+        // browsers may require the listener to press Play in the audio player.
+        if (userInitiated) {
+            stopAudio.src = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+            stopAudio.play().catch(() => {});
+        }
         if(locationEnabled)startGps(true);else{gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';refreshLocation();}
 
         const mapsScript = document.createElement('script');
@@ -1094,6 +1087,10 @@
         const R = 6371000; const dLat = (lat2 - lat1) * Math.PI / 180; const dLon = (lon2 - lon1) * Math.PI / 180;
         const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
         const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); return R * c;
+    }
+    // Run after all UI handlers and constants have been initialized.
+    if (!wasWithdrawn && acceptedAgreement && typeof acceptedAgreement.locationEnabled === 'boolean') {
+        startApp(acceptedAgreement.locationEnabled, false);
     }
 </script>
 </body>
