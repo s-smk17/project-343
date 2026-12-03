@@ -6,7 +6,7 @@
     <title>Аудиогид 343Э</title>
     
     <!-- ВСТАВЬТЕ СВОЙ API-КЛЮЧ ЯНДЕКСА -->
-    <script src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU" type="text/javascript"></script>
+    <script src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU" id="maps-api" async onerror="this.dataset.failed = 'true'"></script>
 
     <style>
         html, body { height: 100%; margin: 0; padding: 0; font-family: sans-serif; overflow: hidden; background-color: #f4f4f4; }
@@ -17,13 +17,14 @@
         .start-btn:active { background: #218838; transform: scale(0.98); }
 
         #app-container { display: none; position: fixed; top: 0; bottom: 0; left: 0; right: 0; flex-direction: column; background: #fff; }
-        .gps-warning { background: #ffcccc; color: #900; padding: 10px; font-size: 14px; text-align: center; display: none; font-weight: bold; border-bottom: 2px solid #f00; z-index: 2000; flex-shrink: 0; }
+        #map-message { position: absolute; inset: 50% 16px auto; text-align: center; color: #333; }
 
         .map-wrapper { flex: 1; position: relative; width: 100%; min-height: 0; }
         #map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
 
         .gps-status { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
         .gps-status.on { background: #28a745; color: white; }
+        .gps-status.searching { background: #854d0e; color: white; }
         .gps-status.off { background: #dc3545; color: white; }
 
         .controls { flex-shrink: 0; background: #fff; width: 100%; box-sizing: border-box; z-index: 5000; position: relative; box-shadow: 0 -4px 15px rgba(0,0,0,0.15); padding: 15px; padding-bottom: calc(15px + env(safe-area-inset-bottom, 10px)); }
@@ -49,37 +50,34 @@
 
 <div id="start-screen">
     <h1>Аудиогид 343Э</h1>
-    <p>Для работы приложения необходим доступ к вашему местоположению.</p>
-    <button class="start-btn" onclick="startApp()">▶ Разрешить GPS и начать</button>
+    <p>Геолокация помогает автоматически выбрать ближайшую остановку.</p>
+    <button class="start-btn" onclick="startApp()">▶ Начать</button>
 </div>
 
 <div id="app-container">
-    <div id="gps-warning" class="gps-warning">
-        Местоположение выключено. Для дальнейшего использования необходимо включить GPS.
-    </div>
-
     <div class="map-wrapper">
         <div id="map"></div>
-        <div id="gps-status" class="gps-status on">
+        <div id="map-message" hidden>Карта не загрузилась. Проверьте интернет. Остановки можно листать кнопками.</div>
+        <div id="gps-status" class="gps-status searching">
             <span id="gps-icon"></span>
-            <span id="gps-label">GPS включен</span>
+            <span id="gps-label">Поиск геолокации</span>
         </div>
     </div>
 
     <div class="controls">
         <div class="btn-group">
             <button id="btn-prev" class="action-btn" disabled>◀ Назад</button>
-            <button id="btn-locate" class="action-btn" title="Вернуться на мое место">
+            <button id="btn-locate" class="action-btn" title="Найти меня">
                 <svg viewBox="0 0 24 24"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
             </button>
             <button id="btn-next" class="action-btn" disabled>Вперед ▶</button>
         </div>
         
-        <div class="info" id="status-text">Ожидание GPS...</div>
+        <div class="info" id="status-text" role="status">Поиск геолокации…</div>
         <div class="info">
             <span id="current-poi" class="poi-title">Текущая: —</span>
         </div>
-        <div class="version-tag">Версия V14 (Дата обновления: 03.12.2026, 12:48)</div>
+        <div class="version-tag">Версия V15 (Дата обновления: 03.12.2026, 12:55)</div>
     </div>
 </div>
 
@@ -326,15 +324,22 @@
 
     const DEFAULT_LAT = 59.841925; 
     const DEFAULT_LNG = 30.251472;
-    const CHECK_INTERVAL = 10000; 
+    const PRECISE_ACCURACY = 75;
+    const MAX_POSITION_AGE = 45000;
+    const FALLBACK_DELAY = 8000;
+    const RETRY_INTERVAL = 30000;
 
     let currentIndex = 0;
-    let currentGpsLat = DEFAULT_LAT;
-    let currentGpsLng = DEFAULT_LNG;
-    let gpsAvailable = false;
     let isAutoMode = true;
-    let firstGpsReceived = false;
-    let gpsWatchStarted = false;
+    let appStarted = false;
+    let gpsWatchId = null;
+    let gpsRequest = 0;
+    let gpsStartedAt = 0;
+    let nextFallbackAt = 0;
+    let gpsPosition = null;
+    let gpsError = '';
+    let gpsBlocked = false;
+    let centerOnLocation = true;
 
     let map;
     let routeMarkers = [];
@@ -345,7 +350,6 @@
     const btnPrev = document.getElementById('btn-prev');
     const btnNext = document.getElementById('btn-next');
     const btnLocate = document.getElementById('btn-locate');
-    const gpsWarning = document.getElementById('gps-warning');
     const gpsStatusBar = document.getElementById('gps-status');
     const gpsIcon = document.getElementById('gps-icon');
     const gpsLabel = document.getElementById('gps-label');
@@ -353,85 +357,108 @@
     const svgGpsOn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
     const svgGpsOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/><line x1="1" y1="1" x2="23" y2="23" stroke="white" stroke-width="3"/></svg>';
 
-    // ================== GPS: сначала точный, затем по Wi-Fi и сети ==================
-    function startGps() {
-        if (!navigator.geolocation) {
-            statusText.textContent = 'Браузер не поддерживает геолокацию.';
-            return;
+    function stopGps() {
+        // Ignore callbacks from the previous watch and its one-shot fallback.
+        gpsRequest++;
+        if (gpsWatchId !== null) {
+            navigator.geolocation.clearWatch(gpsWatchId);
+            gpsWatchId = null;
         }
-        statusText.textContent = 'Поиск спутников GPS (до 20 сек)...';
-        navigator.geolocation.getCurrentPosition(onFirstGps, function (err) {
-            if (err.code === 3 || err.code === 2) {
-                statusText.textContent = 'Точный GPS недоступен, пробуем по Wi-Fi и сети...';
-                navigator.geolocation.getCurrentPosition(onFirstGps, function (err2) {
-                    onGpsError(err2);
-                    startWatchGps();
-                }, { enableHighAccuracy: false, timeout: 15000, maximumAge: 60000 });
-            } else {
-                onGpsError(err);
-                startWatchGps();
-            }
-        }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
     }
 
-    function startWatchGps() {
-        if (gpsWatchStarted) return;
-        gpsWatchStarted = true;
-        navigator.geolocation.watchPosition(onGpsUpdate, function () {
-            gpsAvailable = false;
-            gpsStatusBar.className = 'gps-status off';
-            gpsIcon.innerHTML = svgGpsOff;
-            gpsLabel.textContent = "GPS потерян";
-        }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
+    function startGps() {
+        stopGps();
+        gpsBlocked = false;
+        gpsError = '';
+
+        if (!window.isSecureContext || !navigator.geolocation) {
+            gpsBlocked = true;
+            gpsError = 'Откройте аудиогид по HTTPS в браузере с поддержкой геолокации.';
+            refreshLocation();
+            return;
+        }
+
+        gpsStartedAt = Date.now();
+        nextFallbackAt = gpsStartedAt + FALLBACK_DELAY;
+        const request = gpsRequest;
+        gpsWatchId = navigator.geolocation.watchPosition(
+            position => onGpsPosition(position, request),
+            error => onGpsError(error, request),
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+        );
+        refreshLocation();
+    }
+
+    function requestApproximatePosition() {
+        nextFallbackAt = Date.now() + RETRY_INTERVAL;
+        const request = gpsRequest;
+        navigator.geolocation.getCurrentPosition(
+            position => onGpsPosition(position, request),
+            error => onGpsError(error, request),
+            { enableHighAccuracy: false, maximumAge: 0, timeout: 12000 }
+        );
     }
 
     function startApp() {
+        if (appStarted) return;
+        appStarted = true;
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
+        startGps();
 
-        try {
+        const mapsScript = document.getElementById('maps-api');
+        const mapMessage = document.getElementById('map-message');
+        function showMapError() {
+            mapMessage.hidden = false;
+        }
+
+        function initializeMap() {
+            if (!window.ymaps) {
+                showMapError();
+                return;
+            }
             ymaps.ready(function () {
                 map = new ymaps.Map("map", {
                     center: [DEFAULT_LAT, DEFAULT_LNG],
                     zoom: 10,
                     controls: ['zoomControl']
                 });
-
                 drawMapRoute();
-                updateUI(false);
-
-                if (firstGpsReceived) {
-                    map.setCenter([currentGpsLat, currentGpsLng], 16);
-                }
-                
-                setTimeout(function () {
-                    if (map) map.container.fitToViewport();
-                }, 300);
-            });
-        } catch(e) {
-            console.log('Ошибка карты: ' + e);
-            statusText.textContent = 'Карта не загрузилась, но GPS работает.';
+                refreshLocation();
+                setTimeout(() => map.container.fitToViewport(), 300);
+            }, showMapError);
         }
 
-        try {
-            startGps();
-        } catch(e) {
-            console.log('Ошибка GPS: ' + e);
+        if (window.ymaps) {
+            initializeMap();
+        } else if (mapsScript.dataset.failed) {
+            showMapError();
+        } else {
+            mapsScript.addEventListener('load', initializeMap, { once: true });
+            mapsScript.addEventListener('error', showMapError, { once: true });
         }
 
-        setInterval(checkLocation, CHECK_INTERVAL);
+        setInterval(checkGps, 4000);
     }
 
-    // КНОПКА "НАЙТИ МЕНЯ" — единственный способ вернуть карту к себе
+    document.addEventListener('visibilitychange', function () {
+        if (!appStarted) return;
+        if (document.hidden) stopGps();
+        else startGps();
+    });
+    window.addEventListener('online', () => {
+        if (appStarted && !document.hidden && !gpsBlocked && !isPrecise(getFreshPosition())) startGps();
+    });
+    window.addEventListener('pagehide', stopGps);
+    window.addEventListener('pageshow', event => {
+        if (event.persisted && appStarted && gpsWatchId === null && !document.hidden) startGps();
+    });
+
     btnLocate.addEventListener('click', function () {
-        if (gpsAvailable && map) {
-            currentIndex = findNearestPointIndex(currentGpsLat, currentGpsLng);
-            updateUI(false);
-            map.panTo([currentGpsLat, currentGpsLng], { smooth: true, duration: 1500 });
-            statusText.textContent = 'Карта возвращена к вам.';
-        } else {
-            statusText.textContent = 'Ожидание сигнала GPS...';
-        }
+        isAutoMode = true;
+        centerOnLocation = true;
+        if (isPrecise(getFreshPosition())) refreshLocation();
+        else startGps();
     });
 
     function drawMapRoute() {
@@ -458,7 +485,8 @@
             });
 
             placemark.events.add('click', function () {
-                currentIndex = idx;      
+                isAutoMode = false;
+                currentIndex = idx;
                 updateUI(true);          
             });
 
@@ -467,70 +495,99 @@
         });
     }
 
-    function onFirstGps(position) {
-        gpsAvailable = true;
-        gpsWarning.style.display = 'none';
-        gpsStatusBar.className = 'gps-status on';
-        gpsIcon.innerHTML = svgGpsOn;
-        gpsLabel.textContent = "GPS включен";
-
-        currentGpsLat = position.coords.latitude;
-        currentGpsLng = position.coords.longitude;
-
-        if (!firstGpsReceived) {
-            firstGpsReceived = true;
-            setInitialLocation(currentGpsLat, currentGpsLng);
-        }
-
-        startWatchGps();
+    function getFreshPosition() {
+        return gpsPosition && Date.now() - gpsPosition.timestamp <= MAX_POSITION_AGE ? gpsPosition : null;
     }
 
-    function onGpsUpdate(position) {
-        gpsAvailable = true;
-        gpsWarning.style.display = 'none';
-        gpsStatusBar.className = 'gps-status on';
-        gpsIcon.innerHTML = svgGpsOn;
-        gpsLabel.textContent = "GPS включен";
-
-        currentGpsLat = position.coords.latitude; 
-        currentGpsLng = position.coords.longitude;
-
-        if (!firstGpsReceived) {
-            firstGpsReceived = true;
-            setInitialLocation(currentGpsLat, currentGpsLng);
-        }
-
-        // Точка "вы здесь" обновляется, но карту не двигаем
-        if (map) {
-            if (userPlacemark) {
-                userPlacemark.geometry.setCoordinates([currentGpsLat, currentGpsLng]);
-            } else {
-                userPlacemark = new ymaps.Placemark([currentGpsLat, currentGpsLng], {
-                    hintContent: 'Вы здесь'
-                }, {
-                    preset: 'islands#redDotIcon'
-                });
-                map.geoObjects.add(userPlacemark);
-            }
-        }
+    function isPrecise(position) {
+        return position !== null && position.coords.accuracy <= PRECISE_ACCURACY;
     }
 
-    function onGpsError(error) {
-        gpsAvailable = false;
-        gpsStatusBar.className = 'gps-status off';
-        gpsIcon.innerHTML = svgGpsOff;
-        gpsLabel.textContent = "GPS выключен";
+    function onGpsPosition(position, request) {
+        if (request !== gpsRequest) return;
+        const { latitude, longitude, accuracy } = position.coords;
+        if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+            !Number.isFinite(longitude) || Math.abs(longitude) > 180 ||
+            !Number.isFinite(accuracy) || accuracy <= 0 ||
+            !Number.isFinite(position.timestamp) ||
+            Date.now() - position.timestamp > MAX_POSITION_AGE) return;
 
-        let reason = 'Неизвестная ошибка GPS';
+        const previous = getFreshPosition();
+        if (previous && (position.timestamp < previous.timestamp ||
+            (isPrecise(previous) && !isPrecise(position)))) return;
+
+        gpsPosition = position;
+        gpsError = '';
+        refreshLocation();
+    }
+
+    function onGpsError(error, request) {
+        if (request !== gpsRequest) return;
         if (error.code === 1) {
-            reason = 'Доступ запрещён. Разрешите местоположение для сайта (значок замка в адресной строке) И включите геолокацию в шторке телефона.';
-            gpsWarning.style.display = 'block';
-        } else if (error.code === 2) {
-            reason = 'Местоположение недоступно: включите геолокацию в шторке и выйдите на открытое место.';
-        } else if (error.code === 3) {
-            reason = 'Долго нет сигнала. Подождите на улице или обновите страницу.';
+            stopGps();
+            gpsPosition = null;
+            gpsBlocked = true;
+            gpsError = 'Разрешите геолокацию этому сайту и браузеру. На Samsung в разрешении браузера включите «Точное местоположение», затем нажмите «Найти меня».';
+        } else {
+            gpsError = 'Местоположение пока недоступно. Включите геолокацию на телефоне и подойдите к окну или выйдите на открытое место.';
         }
-        statusText.textContent = reason + ' (код ' + error.code + ')';
+        refreshLocation();
+    }
+
+    function checkGps() {
+        if (document.hidden || gpsBlocked) return;
+        const position = getFreshPosition();
+        if (!position && Date.now() - gpsStartedAt >= MAX_POSITION_AGE) {
+            startGps();
+            return;
+        }
+        if (!isPrecise(position) && Date.now() >= nextFallbackAt) requestApproximatePosition();
+        refreshLocation();
+    }
+
+    function refreshLocation() {
+        const position = getFreshPosition();
+        const precise = isPrecise(position);
+        const accuracy = position ? Math.ceil(position.coords.accuracy) : null;
+        const state = precise ? 'on' : gpsBlocked ? 'off' : 'searching';
+        const label = precise ? 'Геолокация активна' : position ? 'Низкая точность' : gpsBlocked ? 'Нет доступа к геолокации' : 'Поиск геолокации';
+        const message = precise ? 'Точность около ' + accuracy + ' м.' : position
+            ? 'Точность около ' + accuracy + ' м. Для автовыбора остановки включите точное местоположение в разрешениях браузера и дождитесь сигнала.'
+            : gpsError || 'Определяем местоположение… Остановки можно выбирать вручную.';
+        gpsStatusBar.className = 'gps-status ' + state;
+        if (gpsLabel.textContent !== label) gpsLabel.textContent = label;
+        if (statusText.textContent !== message) statusText.textContent = message;
+        const icon = precise ? svgGpsOn : svgGpsOff;
+        if (gpsIcon.dataset.state !== state) {
+            gpsIcon.innerHTML = icon;
+            gpsIcon.dataset.state = state;
+        }
+
+        if (precise && isAutoMode) {
+            currentIndex = findNearestPointIndex(position.coords.latitude, position.coords.longitude);
+        }
+        updateUI(false);
+
+        if (!map) return;
+        if (!precise) {
+            if (userPlacemark) userPlacemark.options.set('visible', false);
+            return;
+        }
+
+        const coordinates = [position.coords.latitude, position.coords.longitude];
+        if (userPlacemark) {
+            userPlacemark.geometry.setCoordinates(coordinates);
+            userPlacemark.options.set('visible', true);
+        } else {
+            userPlacemark = new ymaps.Placemark(coordinates, { hintContent: 'Вы здесь' }, {
+                preset: 'islands#redDotIcon'
+            });
+            map.geoObjects.add(userPlacemark);
+        }
+        if (centerOnLocation && isAutoMode) {
+            map.setCenter(coordinates, 16);
+            centerOnLocation = false;
+        }
     }
 
     function findNearestPointIndex(lat, lng) {
@@ -543,41 +600,21 @@
         return nearestIdx;
     }
 
-    function setInitialLocation(lat, lng) {
-        currentIndex = findNearestPointIndex(lat, lng);
-        updateUI(false); 
-        if (map) {
-            map.setCenter([lat, lng], 16);
-        }
-        statusText.textContent = 'Маршрут синхронизирован';
-    }
-
-    function checkLocation() {
-        if (!gpsAvailable) return; 
-        
-        let nearestIdx = findNearestPointIndex(currentGpsLat, currentGpsLng);
-        
-        if (nearestIdx !== currentIndex) {
-            currentIndex = nearestIdx;
-        }
-        updateUI(false);
-    }
-
     function updateUI(centerMap) {
         if (POINTS.length === 0) return;
         
         const point = POINTS[currentIndex];
         
-        let prefix;
-        if (point.isLandmark) {
-            prefix = isAutoMode ? 'Ближайшая достопримечательность: ' : 'Выбрана достопримечательность: ';
-        } else {
-            prefix = isAutoMode ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
-        }
+        const position = getFreshPosition();
+        const precise = isPrecise(position);
+        const nearest = isAutoMode && precise;
+        const prefix = point.isLandmark
+            ? nearest ? 'Ближайшая достопримечательность: ' : 'Выбрана достопримечательность: '
+            : nearest ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
         let distText = '';
         
-        if (gpsAvailable) {
-            const dist = getDistance(currentGpsLat, currentGpsLng, point.lat, point.lng);
+        if (precise) {
+            const dist = getDistance(position.coords.latitude, position.coords.longitude, point.lat, point.lng);
             distText = ' (' + Math.round(dist) + ' м)';
         }
 
