@@ -138,7 +138,7 @@
             <span id="current-poi" class="poi-title">Текущая: —</span>
         </div>
         <div id="audio-player" hidden>
-            <div class="info" id="audio-title"></div>
+            <div class="info" id="audio-title" hidden></div>
             <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
             <div class="info" id="audio-error" role="status" hidden></div>
         </div>
@@ -160,7 +160,7 @@
         <label><input type="radio" name="app-theme" value="dark"> Тёмная</label>
         <label><input type="radio" name="app-theme" value="system" checked> Как на устройстве</label>
     </fieldset>
-    <p class="version-tag">Версия V23 · 03.12.2026, 14:13</p>
+    <p class="version-tag">Версия V24 · 03.12.2026, 14:14</p>
 </dialog>
 
 <script>
@@ -837,12 +837,20 @@
         });
     }
 
+    function updateAudioTitle() {
+        if (!playingPoint) return;
+        const track = STOP_AUDIO[playingPoint.num][playingTrackIndex];
+        const title = track.label || playingPoint.name;
+        audioTitle.textContent = title;
+        audioTitle.hidden = playingPoint === POINTS[currentIndex] && title === playingPoint.name;
+    }
+
     function playAudioTrack(point, trackIndex) {
         playingPoint = point;
         playingTrackIndex = trackIndex;
         const track = STOP_AUDIO[point.num][trackIndex];
         audioPlayer.hidden = false;
-        audioTitle.textContent = track.label || point.name;
+        updateAudioTitle();
         stopAudio.src = track.path.split('/').map(encodeURIComponent).join('/');
         resumeAudio();
     }
@@ -893,6 +901,7 @@
             currentPoiText.innerHTML = '<span class="poi-title">' + prefix + point.num + '. ' + point.name + distText + '</span>';
         }
         
+        updateAudioTitle();
         btnPrev.disabled = (currentIndex === 0);
         btnNext.disabled = (currentIndex === POINTS.length - 1);
         
