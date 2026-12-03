@@ -6,7 +6,7 @@
     <title>Аудиогид 343Э</title>
     
     <!-- ВСТАВЬТЕ СВОЙ API-КЛЮЧ ЯНДЕКСА -->
-    <script src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU" id="maps-api" async onerror="this.dataset.failed = 'true'"></script>
+    <meta id="maps-api" data-src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU">
 
     <script>
         const themeStorageKey = '343e-theme';
@@ -39,6 +39,18 @@
         #start-screen p { color: var(--muted); margin-bottom: 30px; max-width: 300px; font-size: 15px; line-height: 1.4; }
         .start-btn { padding: 15px 30px; font-size: 18px; border: none; border-radius: 50px; background: #28a745; color: white; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.2); cursor: pointer; }
         .start-btn:active { background: #218838; transform: scale(0.98); }
+        .start-btn:disabled { background: var(--disabled); color: var(--disabled-text); cursor: not-allowed; box-shadow: none; transform: none; }
+        #start-screen { overflow-y: auto; justify-content: safe center; }
+        #start-screen .agreement-box { width: min(360px,100%); text-align: left; margin: 0 0 18px; padding: 14px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+        #start-screen .agreement-box p { max-width: none; margin: 0 0 10px; font-size: 13px; }
+        .agreement-box a, .agreement-settings a { color: var(--accent); }
+        .agreement-check { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.4; cursor: pointer; }
+        .agreement-check input { flex: 0 0 auto; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--accent); }
+        .agreement-settings { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+        .agreement-settings h3 { font-size: 15px; margin: 0 0 8px; }
+        .agreement-settings p { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 8px 0; }
+        #withdraw-agreement { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; min-height: 44px; padding: 8px; font: inherit; cursor: pointer; }
+        #withdraw-agreement:hover { background: var(--tint); }
 
         #app-container { display: none; position: fixed; top: 0; bottom: 0; left: 0; right: 0; flex-direction: column; background: var(--surface); }
         #map-message { position: absolute; inset: 50% 16px auto; text-align: center; color: var(--text); }
@@ -120,7 +132,12 @@
 <div id="start-screen">
     <h1>Аудиогид 343Э</h1>
     <p>Разрешите геолокацию, чтобы записи запускались рядом с остановками.</p>
-    <button class="start-btn" onclick="startApp()">▶ Начать аудиогид</button>
+    <div class="agreement-box">
+        <p><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение</a> (проект для согласования)</p>
+        <label class="agreement-check"><input id="agreement-check" type="checkbox"> <span>Я ознакомился с документом и согласен соблюдать условия использования аудиогида.</span></label>
+        <p id="agreement-status" role="status" style="margin-top:10px;margin-bottom:0" hidden></p>
+    </div>
+    <button id="start-button" class="start-btn" type="button" disabled onclick="startApp()">▶ Начать аудиогид</button>
     <button class="legal-button" type="button" data-open-legal aria-haspopup="dialog" aria-controls="legal-notices">Условия и конфиденциальность</button>
 </div>
 
@@ -180,7 +197,14 @@
         <p>Вернитесь в аудиогид и нажмите «Найти меня».</p>
     </details>
     <button class="legal-button settings-link" type="button" data-open-legal aria-haspopup="dialog" aria-controls="legal-notices">Условия и конфиденциальность</button>
-    <p class="version-tag">Версия V29 · 03.12.2026</p>
+    <section class="agreement-settings" aria-labelledby="agreement-settings-title">
+        <h3 id="agreement-settings-title">Лицензионное соглашение</h3>
+        <a href="./terms.html" target="_blank" rel="noopener">Читать полное соглашение</a>
+        <p id="agreement-settings-status" role="status"></p>
+        <button id="withdraw-agreement" type="button">Отозвать согласие и выйти</button>
+        <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
+    </section>
+    <p class="version-tag">Версия V30 · 03.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -219,11 +243,11 @@
             <h3>Геолокация и настройки</h3>
             <p>С вашего разрешения браузер передаёт странице координаты и их точность. Аудиогид держит последнюю позицию в памяти страницы, чтобы показать её на карте, выбрать ближайшую остановку и запустить запись. В истории на сайте координаты не сохраняются.</p>
             <p>Можно отказаться от геолокации или отключить её в разрешениях сайта в браузере. Остановки и записи доступны вручную.</p>
-            <p>Выбор темы хранится в браузере. Его можно сбросить, очистив данные этого сайта.</p>
+            <p>Выбор темы, отметка о принятии условий, редакция документа и дата принятия хранятся локально в браузере, если доступно локальное хранилище. Отметку можно удалить в настройках аудиогида; данные сайта также можно очистить средствами браузера.</p>
         </section>
         <section>
             <h3>Яндекс Карты и GitHub Pages</h3>
-            <p>Яндекс Карты загружаются при открытии страницы. Когда включена геолокация, аудиогид может центрировать карту по вашим координатам. По условиям Яндекса сервис может обрабатывать IP-адрес, идентификатор устройства и сведения о местоположении.</p>
+            <p>Яндекс Карты загружаются после принятия условий и запуска аудиогида. Когда включена геолокация, аудиогид может центрировать карту по вашим координатам. По условиям Яндекса сервис может обрабатывать IP-адрес, идентификатор устройства и сведения о местоположении.</p>
             <p>Страница и аудиофайлы размещены на GitHub Pages. GitHub сообщает, что сохраняет IP-адреса посетителей в целях безопасности.</p>
             <ul>
                 <li><a href="https://yandex.ru/legal/maps_termsofuse/ru/" target="_blank" rel="noopener">Условия использования Яндекс Карт</a></li>
@@ -541,6 +565,7 @@
     let currentIndex = 0;
     let isAutoMode = true;
     let appStarted = false;
+    let gpsTimer = null;
     let gpsWatchId = null;
     let gpsInitialPending = false;
     let gpsRequest = 0;
@@ -641,8 +666,66 @@
         );
     }
 
+    const agreementKey = '343e-agreement';
+    const agreementRevision = '2026-12-03-draft-2';
+    const agreementCheck = document.getElementById('agreement-check');
+    const startButton = document.getElementById('start-button');
+    const agreementStatus = document.getElementById('agreement-status');
+    const settingsAgreementStatus = document.getElementById('agreement-settings-status');
+    let acceptedAgreement = null;
+    const wasWithdrawn = location.hash === '#agreement-withdrawn';
+
+    try {
+        if (!wasWithdrawn) {
+            const saved = JSON.parse(localStorage.getItem(agreementKey) || 'null');
+            if (saved && saved.revision === agreementRevision &&
+                typeof saved.acceptedAt === 'string' && Number.isFinite(Date.parse(saved.acceptedAt))) acceptedAgreement = saved;
+        }
+    } catch { /* No persistent storage; require acceptance this visit. */ }
+
+    function syncAgreement() {
+        startButton.disabled = !agreementCheck.checked;
+        settingsAgreementStatus.textContent = acceptedAgreement
+            ? 'Условия приняты: ' + new Date(acceptedAgreement.acceptedAt).toLocaleString('ru-RU')
+            : 'Условия не приняты.';
+    }
+
+    agreementCheck.checked = !!acceptedAgreement;
+    if (wasWithdrawn || acceptedAgreement) {
+        agreementStatus.hidden = false;
+        agreementStatus.textContent = wasWithdrawn
+            ? 'Согласие отозвано. Для продолжения примите условия снова.'
+            : 'Условия этой редакции уже приняты.';
+    }
+    agreementCheck.addEventListener('change', syncAgreement);
+    syncAgreement();
+
+    document.getElementById('withdraw-agreement').addEventListener('click', () => {
+        appStarted = false;
+        if (gpsTimer !== null) clearInterval(gpsTimer);
+        gpsTimer = null;
+        stopGps();
+        gpsPosition = null;
+        audioRequest++;
+        playingPoint = null;
+        stopAudio.pause();
+        stopAudio.removeAttribute('src');
+        stopAudio.load();
+        acceptedAgreement = null;
+        agreementCheck.checked = false;
+        try { localStorage.removeItem(agreementKey); } catch { /* Hash prevents restoring this acceptance on reload. */ }
+        history.replaceState(null, '', location.pathname + location.search + '#agreement-withdrawn');
+        location.reload();
+    });
+
     function startApp() {
-        if (appStarted) return;
+        if (appStarted || !agreementCheck.checked) return;
+        if (!acceptedAgreement) {
+            acceptedAgreement = {revision: agreementRevision, acceptedAt: new Date().toISOString()};
+            try { localStorage.setItem(agreementKey, JSON.stringify(acceptedAgreement)); } catch { /* Session-only acceptance. */ }
+        }
+        if (wasWithdrawn) history.replaceState(null, '', location.pathname + location.search);
+        syncAgreement();
         appStarted = true;
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
@@ -652,7 +735,8 @@
         stopAudio.play().catch(() => {});
         startGps(true);
 
-        const mapsScript = document.getElementById('maps-api');
+        const mapsScript = document.createElement('script');
+        mapsScript.async = true;
         const mapMessage = document.getElementById('map-message');
         function showMapError() {
             mapMessage.hidden = false;
@@ -678,14 +762,14 @@
 
         if (window.ymaps) {
             initializeMap();
-        } else if (mapsScript.dataset.failed) {
-            showMapError();
         } else {
             mapsScript.addEventListener('load', initializeMap, { once: true });
             mapsScript.addEventListener('error', showMapError, { once: true });
+            mapsScript.src = document.getElementById('maps-api').dataset.src;
+            document.head.appendChild(mapsScript);
         }
 
-        setInterval(checkGps, 4000);
+        gpsTimer = setInterval(checkGps, 4000);
     }
 
     document.addEventListener('visibilitychange', function () {
@@ -819,7 +903,7 @@
     }
 
     function checkGps() {
-        if (document.hidden || gpsBlocked) return;
+        if (!appStarted || document.hidden || gpsBlocked) return;
         const position = getFreshPosition();
         if (!position && Date.now() - gpsStartedAt >= MAX_POSITION_AGE) {
             startGps();
