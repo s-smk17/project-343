@@ -32,7 +32,7 @@
     </script>
     <style>
         :root { color-scheme: light; --page: #f4f4f4; --surface: #fff; --text: #162338; --muted: #4b5563; --accent: #005fcb; --button: #0068dd; --button-active: #0056b3; --disabled: #e2e8f0; --disabled-text: #5b6677; --tint: #eaf3ff; --border: #cbd5e1; --landmark: #9a4608; }
-        :root[data-theme="dark"] { color-scheme: dark; --page: #111827; --surface: #1a2333; --text: #e5edf8; --muted: #b2c0d1; --accent: #8ec5ff; --button: #206fd5; --button-active: #195bb3; --disabled: #2b384a; --disabled-text: #9aabc0; --tint: #233954; --border: #435671; --landmark: #ffc082; }
+        :root[data-theme="dark"] { color-scheme: dark; --page: #171d27; --surface: #222a37; --text: #e5edf8; --muted: #b2c0d1; --accent: #9abfff; --button: #206fd5; --button-active: #195bb3; --disabled: #2b384a; --disabled-text: #9aabc0; --tint: #233954; --border: #435671; --landmark: #ffc082; }
         html, body { height: 100%; margin: 0; padding: 0; font-family: sans-serif; overflow: hidden; background-color: var(--page); color: var(--text); }
         #start-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--page); z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; text-align: center; }
         #start-screen h1 { color: var(--accent); margin-bottom: 10px; }
@@ -46,7 +46,7 @@
         .map-wrapper { flex: 1; position: relative; width: 100%; min-height: 0; }
         #map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
         :root[data-theme="dark"] #map { background: var(--page); }
-        :root[data-theme="dark"] .map-basemap { filter: invert(0.9) hue-rotate(180deg) saturate(0.65) brightness(0.95); }
+        :root[data-theme="dark"] .map-basemap { filter: url(#night-map-colors); }
         .route-dot { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #fff; border-radius: 50%; background: #123d7a; }
         .route-dot--landmark { background: #b45309; }
 
@@ -92,6 +92,18 @@
     </style>
 </head>
 <body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+        <!-- Convert light tiles to slate terrain, blue-gray roads and cool labels. -->
+        <filter id="night-map-colors" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values="
+                 0.373 -1.244  0.070 0 0.898
+                 0.104 -0.668 -0.232 0 0.937
+                 0.389 -1.049 -0.121 0 1.002
+                 0      0      0     1 0"/>
+        </filter>
+    </defs>
+</svg>
 
 <div id="start-screen">
     <h1>Аудиогид 343Э</h1>
@@ -148,7 +160,7 @@
         <label><input type="radio" name="app-theme" value="dark"> Тёмная</label>
         <label><input type="radio" name="app-theme" value="system" checked> Как на устройстве</label>
     </fieldset>
-    <p class="version-tag">Версия V22 · 03.12.2026, 14:07</p>
+    <p class="version-tag">Версия V23 · 03.12.2026, 14:13</p>
 </dialog>
 
 <script>
