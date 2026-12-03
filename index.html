@@ -21,6 +21,8 @@
 
         .map-wrapper { flex: 1; position: relative; width: 100%; min-height: 0; }
         #map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        .route-dot { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #fff; border-radius: 50%; background: #123d7a; }
+        .route-dot--landmark { background: #b45309; }
 
         .gps-status { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
         .gps-status.on { background: #28a745; color: white; }
@@ -89,7 +91,7 @@
             <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
             <div class="info" id="audio-error" role="status" hidden></div>
         </div>
-        <div class="version-tag">Версия V18 (Дата обновления: 03.12.2026, 13:35)</div>
+        <div class="version-tag">Версия V19 (Дата обновления: 03.12.2026, 13:45)</div>
     </div>
 </div>
 
@@ -329,9 +331,9 @@
         [59.916016, 29.768484], [59.916214, 29.768561], [59.916433, 29.768678], [59.916619, 29.768776],
         [59.916772, 29.768859], [59.916941, 29.768943], [59.917094, 29.769028], [59.917175, 29.769067],
         [59.917255, 29.769116], [59.917362, 29.769208], [59.917445, 29.769286], [59.917535, 29.769406],
-        [59.91753, 29.76947], [59.917548, 29.769411], [59.917581, 29.76947], [59.917603, 29.769304],
-        [59.917645, 29.769043], [59.917694, 29.768805], [59.917721, 29.768609], [59.917775, 29.768601],
-        [59.917866, 29.768583], [59.917954, 29.767975], [59.918039, 29.767446], [59.91817, 29.76752]
+        [59.917576, 29.769453], [59.917603, 29.769304], [59.917645, 29.769043], [59.917694, 29.768805],
+        [59.917721, 29.768609], [59.917775, 29.768601], [59.917866, 29.768583], [59.917954, 29.767975],
+        [59.918039, 29.767446], [59.91817, 29.76752]
     ];
 
     const STOP_AUDIO = {
@@ -547,24 +549,48 @@
         });
         map.geoObjects.add(routeLine);
 
-        const routeMarkers = POINTS.map(function (point, index) {
-            const placemark = new ymaps.Placemark([point.lat, point.lng], {
+        const dotLayout = ymaps.templateLayoutFactory.createClass(
+            '<div class="route-dot {{ properties.dotClass }}"></div>'
+        );
+        const dots = new ymaps.GeoObjectCollection();
+        const numberedMarkers = new ymaps.GeoObjectCollection();
+
+        POINTS.forEach(function (point, index) {
+            const coordinates = [point.lat, point.lng];
+            const dot = new ymaps.Placemark(coordinates, {
+                dotClass: point.isLandmark ? 'route-dot--landmark' : '',
+                hintContent: point.num + '. ' + point.name
+            }, {
+                iconLayout: dotLayout,
+                iconShape: { type: 'Circle', coordinates: [0, 0], radius: 8 },
+                hasBalloon: false
+            });
+            const marker = new ymaps.Placemark(coordinates, {
                 iconContent: point.num,
                 balloonContent: '<b>' + point.num + '. ' + point.name + '</b>',
                 hintContent: point.name
             }, {
-                preset: point.isLandmark ? "islands#orangeIcon" : "islands#blueIcon"
+                preset: point.isLandmark ? 'islands#orangeIcon' : 'islands#blueIcon'
             });
-            placemark.events.add('click', () => selectPoint(index));
-            return placemark;
+
+            const select = () => selectPoint(index);
+            dot.events.add('click', select);
+            marker.events.add('click', select);
+            dots.add(dot);
+            numberedMarkers.add(marker);
         });
-        const clusterer = new ymaps.Clusterer({
-            maxZoom: 14,
-            hasBalloon: false,
-            zoomMargin: 40
-        });
-        clusterer.add(routeMarkers);
-        map.geoObjects.add(clusterer);
+
+        let visibleMarkers;
+        function showMarkers(zoom) {
+            const markers = zoom >= 14 ? numberedMarkers : dots;
+            if (visibleMarkers === markers) return;
+            if (visibleMarkers) map.geoObjects.remove(visibleMarkers);
+            map.geoObjects.add(markers);
+            visibleMarkers = markers;
+        }
+
+        showMarkers(map.getZoom());
+        map.events.add('boundschange', event => showMarkers(event.get('newZoom')));
     }
 
     function getFreshPosition() {
