@@ -43,6 +43,12 @@
         .poi-title { font-weight: bold; color: #007bff; font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
         .landmark-title { color: #e67e22 !important; }
         
+        .audio-tracks { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 8px 0; }
+        .audio-tracks:empty { display: none; }
+        .audio-tracks button { padding: 7px 12px; }
+        #audio-player { text-align: center; margin: 8px 0; }
+        #stop-audio { display: block; width: 100%; max-width: 440px; height: 40px; margin: 0 auto; }
+
         .version-tag { text-align: center; font-size: 10px; color: #aaa; margin-top: 5px; }
     </style>
 </head>
@@ -77,7 +83,13 @@
         <div class="info">
             <span id="current-poi" class="poi-title">Текущая: —</span>
         </div>
-        <div class="version-tag">Версия V15 (Дата обновления: 03.12.2026, 12:55)</div>
+        <div class="audio-tracks" id="audio-tracks"></div>
+        <div id="audio-player" hidden>
+            <div class="info" id="audio-title"></div>
+            <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
+            <div class="info" id="audio-error" role="status" hidden></div>
+        </div>
+        <div class="version-tag">Версия V16 (Дата обновления: 03.12.2026, 13:06)</div>
     </div>
 </div>
 
@@ -322,6 +334,28 @@
         [59.917866, 29.768583], [59.917954, 29.767975], [59.918039, 29.767446], [59.91817, 29.76752]
     ];
 
+    const STOP_AUDIO = {
+        "8": [{ path: "fedor_andrey/08 начало о проекте, проспект Буденного.mp3" }],
+        "9": [{ path: "fedor_andrey/09 Фронтовая улица.mp3" }],
+        "11": [{ path: "fedor_andrey/11 остановка от ул. Крылова до Николаевской больницы_2.mp3", label: "От улицы Крылова до Николаевской больницы" }, { path: "fedor_andrey/11.3 Михайовская дача.mp3", label: "Михайловская дача" }, { path: "fedor_andrey/11.5 Александрия.mp3", label: "Александрия" }],
+        "12": [{ path: "fedor_andrey/12 Николаевская больница.mp3" }],
+        "13": [{ path: "fedor_andrey/13 остановка О часовом заводе Ракета (от Разводной до Фабричной).mp3" }],
+        "14": [{ path: "fedor_andrey/14 остановка Фабричная улица_1.mp3" }],
+        "15": [{ path: "fedor_andrey/15 остановка Пос. просв. Сергеевка.mp3" }],
+        "16": [{ path: "fedor_andrey/16 остановка Мордвиновка.mp3" }, { path: "fedor_andrey/15.5 остановка Мордвиновка.mp3", label: "Мордвиновка — дополнительная запись" }],
+        "17": [{ path: "fedor_andrey/17 остановка Новогорская улица.mp3" }],
+        "19": [{ path: "fedor_andrey/19 остановка ул. Федюнинского.mp3" }],
+        "20": [{ path: "fedor_andrey/20 остановка Ораниенбаумский проспект.mp3" }],
+        "21": [{ path: "fedor_andrey/21 ост ул Федюнинского-ул Победы.mp3" }],
+        "22": [{ path: "fedor_andrey/22 остановка Швейцарская ул - Победы.mp3" }],
+        "23": [{ path: "fedor_andrey/23 остановка Красноармейская ул.mp3" }],
+        "26": [{ path: "fedor_andrey/26 остановка Межрайонная Ломоносовская больница.mp3" }],
+        "27": [{ path: "fedor_andrey/26.5 Рынок.mp3" }],
+        "28": [{ path: "fedor_andrey/27 остановка Ломоносов, вокзал.mp3" }],
+        "8.5": [{ path: "fedor_andrey/08.5 продолжение Константиновский дворец).mp3" }],
+        "12.5": [{ path: "fedor_andrey/12.5 о Фонтанах (до Разводной улицы).mp3" }]
+    };
+
     const DEFAULT_LAT = 59.841925; 
     const DEFAULT_LNG = 30.251472;
     const PRECISE_ACCURACY = 75;
@@ -333,6 +367,7 @@
     let isAutoMode = true;
     let appStarted = false;
     let gpsWatchId = null;
+    let gpsInitialPending = false;
     let gpsRequest = 0;
     let gpsStartedAt = 0;
     let nextFallbackAt = 0;
@@ -353,20 +388,28 @@
     const gpsStatusBar = document.getElementById('gps-status');
     const gpsIcon = document.getElementById('gps-icon');
     const gpsLabel = document.getElementById('gps-label');
+    const audioTracks = document.getElementById('audio-tracks');
+    const audioPlayer = document.getElementById('audio-player');
+    const audioTitle = document.getElementById('audio-title');
+    const stopAudio = document.getElementById('stop-audio');
+    const audioError = document.getElementById('audio-error');
+    let displayedAudioPoint = null;
+    let playingTrack = null;
 
     const svgGpsOn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
     const svgGpsOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/><line x1="1" y1="1" x2="23" y2="23" stroke="white" stroke-width="3"/></svg>';
 
     function stopGps() {
-        // Ignore callbacks from the previous watch and its one-shot fallback.
+        // Ignore callbacks from earlier location requests.
         gpsRequest++;
+        gpsInitialPending = false;
         if (gpsWatchId !== null) {
             navigator.geolocation.clearWatch(gpsWatchId);
             gpsWatchId = null;
         }
     }
 
-    function startGps() {
+    function startGps(requestFirstFix = false) {
         stopGps();
         gpsBlocked = false;
         gpsError = '';
@@ -379,14 +422,38 @@
         }
 
         gpsStartedAt = Date.now();
-        nextFallbackAt = gpsStartedAt + FALLBACK_DELAY;
         const request = gpsRequest;
+        if (requestFirstFix) {
+            gpsInitialPending = true;
+            function finishInitialRequest() {
+                if (request !== gpsRequest) return;
+                gpsInitialPending = false;
+                if (!document.hidden) startGpsWatch(request);
+            }
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    onGpsPosition(position, request);
+                    finishInitialRequest();
+                },
+                error => {
+                    onGpsError(error, request);
+                    finishInitialRequest();
+                },
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+            );
+        } else {
+            startGpsWatch(request);
+        }
+        refreshLocation();
+    }
+
+    function startGpsWatch(request) {
+        nextFallbackAt = Date.now() + FALLBACK_DELAY;
         gpsWatchId = navigator.geolocation.watchPosition(
             position => onGpsPosition(position, request),
             error => onGpsError(error, request),
             { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
         );
-        refreshLocation();
     }
 
     function requestApproximatePosition() {
@@ -404,7 +471,7 @@
         appStarted = true;
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
-        startGps();
+        startGps(true);
 
         const mapsScript = document.getElementById('maps-api');
         const mapMessage = document.getElementById('map-message');
@@ -442,23 +509,24 @@
     }
 
     document.addEventListener('visibilitychange', function () {
-        if (!appStarted) return;
+        // Android can briefly hide the page while showing its permission prompt.
+        if (!appStarted || gpsInitialPending) return;
         if (document.hidden) stopGps();
         else startGps();
     });
     window.addEventListener('online', () => {
-        if (appStarted && !document.hidden && !gpsBlocked && !isPrecise(getFreshPosition())) startGps();
+        if (appStarted && !document.hidden && !gpsBlocked && !gpsInitialPending && !isPrecise(getFreshPosition())) startGps();
     });
     window.addEventListener('pagehide', stopGps);
     window.addEventListener('pageshow', event => {
-        if (event.persisted && appStarted && gpsWatchId === null && !document.hidden) startGps();
+        if (event.persisted && appStarted && gpsWatchId === null && !gpsInitialPending && !document.hidden) startGps();
     });
 
     btnLocate.addEventListener('click', function () {
         isAutoMode = true;
         centerOnLocation = true;
         if (isPrecise(getFreshPosition())) refreshLocation();
-        else startGps();
+        else if (!gpsInitialPending) startGps(true);
     });
 
     function drawMapRoute() {
@@ -527,9 +595,11 @@
             stopGps();
             gpsPosition = null;
             gpsBlocked = true;
-            gpsError = 'Разрешите геолокацию этому сайту и браузеру. На Samsung в разрешении браузера включите «Точное местоположение», затем нажмите «Найти меня».';
+            gpsError = 'Разрешите местоположение для этого сайта. На Android проверьте «Настройки → Приложения → ваш браузер (например, Яндекс Браузер) → Разрешения → Местоположение». Включите точное местоположение, если этот пункт есть, и нажмите «Найти меня».';
+        } else if (error.code === 3) {
+            gpsError = 'Браузер не успел определить координаты. Поиск продолжается.';
         } else {
-            gpsError = 'Местоположение пока недоступно. Включите геолокацию на телефоне и подойдите к окну или выйдите на открытое место.';
+            gpsError = 'Браузер не получил координаты. Проверьте, включено ли местоположение на телефоне. Поиск продолжается.';
         }
         refreshLocation();
     }
@@ -541,7 +611,7 @@
             startGps();
             return;
         }
-        if (!isPrecise(position) && Date.now() >= nextFallbackAt) requestApproximatePosition();
+        if (!gpsInitialPending && !isPrecise(position) && Date.now() >= nextFallbackAt) requestApproximatePosition();
         refreshLocation();
     }
 
@@ -600,6 +670,43 @@
         return nearestIdx;
     }
 
+    function showAudioError(message) {
+        audioError.textContent = message;
+        audioError.hidden = false;
+    }
+
+    stopAudio.addEventListener('error', () => {
+        showAudioError('Не удалось загрузить запись. Проверьте соединение и попробуйте снова.');
+    });
+
+    function playStopAudio(point, track) {
+        audioPlayer.hidden = false;
+        audioError.hidden = true;
+        audioTitle.textContent = track.label || point.name;
+        if (playingTrack !== track || stopAudio.error) {
+            stopAudio.src = track.path.split('/').map(encodeURIComponent).join('/');
+        }
+        playingTrack = track;
+        stopAudio.play().catch(error => {
+            if (playingTrack !== track || error.name === 'AbortError' || stopAudio.error) return;
+            showAudioError('Не удалось запустить запись. Нажмите кнопку воспроизведения в плеере.');
+        });
+    }
+
+    function showStopAudio(point) {
+        if (displayedAudioPoint === point.num) return;
+        displayedAudioPoint = point.num;
+        audioTracks.replaceChildren();
+        for (const track of STOP_AUDIO[point.num] || []) {
+            const button = document.createElement('button');
+            button.type = 'button';
+            button.className = 'action-btn';
+            button.textContent = track.label ? 'Слушать · ' + track.label : 'Слушать';
+            button.addEventListener('click', () => playStopAudio(point, track));
+            audioTracks.appendChild(button);
+        }
+    }
+
     function updateUI(centerMap) {
         if (POINTS.length === 0) return;
         
@@ -624,6 +731,8 @@
             currentPoiText.innerHTML = '<span class="poi-title">' + prefix + point.num + '. ' + point.name + distText + '</span>';
         }
         
+        showStopAudio(point);
+
         btnPrev.disabled = (currentIndex === 0);
         btnNext.disabled = (currentIndex === POINTS.length - 1);
         
