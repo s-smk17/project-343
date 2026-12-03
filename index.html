@@ -79,7 +79,7 @@
         <div class="info">
             <span id="current-poi" class="poi-title">Текущая: —</span>
         </div>
-        <div class="version-tag">Версия V12 (Дата обновления: 03.12.2026, 11:30)</div>
+        <div class="version-tag">Версия V13 (Дата обновления: 03.12.2026, 12:30)</div>
     </div>
 </div>
 
@@ -120,8 +120,6 @@
     const DEFAULT_LAT = 59.841925; 
     const DEFAULT_LNG = 30.251472;
     const CHECK_INTERVAL = 10000; 
-    const FOLLOW_INTERVAL = 4000;
-    const PAN_DURATION = 3000;
 
     let currentIndex = 0;
     let currentGpsLat = DEFAULT_LAT;
@@ -180,14 +178,6 @@
         }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 30000 });
     }
 
-    // Плавное следование карты за пользователем, как в навигаторе
-    function followCenter() {
-        if (!isAutoMode || !gpsAvailable || !map) return;
-        try {
-            map.panTo([currentGpsLat, currentGpsLng], { smooth: true, duration: PAN_DURATION });
-        } catch (e) { console.log('panTo skip'); }
-    }
-
     function startApp() {
         document.getElementById('start-screen').style.display = 'none';
         document.getElementById('app-container').style.display = 'flex';
@@ -223,17 +213,15 @@
         }
 
         setInterval(checkLocation, CHECK_INTERVAL);
-        setInterval(followCenter, FOLLOW_INTERVAL);
     }
 
-    // КНОПКА "НАЙТИ МЕНЯ" — возвращает плавное слежение
+    // КНОПКА "НАЙТИ МЕНЯ" — единственный способ вернуть карту к себе
     btnLocate.addEventListener('click', function () {
         if (gpsAvailable && map) {
-            isAutoMode = true;
             currentIndex = findNearestPointIndex(currentGpsLat, currentGpsLng);
             updateUI(false);
-            map.setCenter([currentGpsLat, currentGpsLng], 17);
-            statusText.textContent = 'Слежение включено: карта следует за вами.';
+            map.panTo([currentGpsLat, currentGpsLng], { smooth: true, duration: 1500 });
+            statusText.textContent = 'Карта возвращена к вам.';
         } else {
             statusText.textContent = 'Ожидание сигнала GPS...';
         }
@@ -255,7 +243,6 @@
             });
 
             placemark.events.add('click', function () {
-                isAutoMode = false; 
                 currentIndex = idx;      
                 updateUI(true);          
             });
@@ -298,6 +285,7 @@
             setInitialLocation(currentGpsLat, currentGpsLng);
         }
 
+        // Точка "вы здесь" обновляется, но карту не двигаем
         if (map) {
             if (userPlacemark) {
                 userPlacemark.geometry.setCoordinates([currentGpsLat, currentGpsLng]);
@@ -309,10 +297,6 @@
                 });
                 map.geoObjects.add(userPlacemark);
             }
-        }
-        
-        if (isAutoMode) {
-             updateUI(false);
         }
     }
 
@@ -354,7 +338,7 @@
     }
 
     function checkLocation() {
-        if (!gpsAvailable || !isAutoMode) return; 
+        if (!gpsAvailable) return; 
         
         let nearestIdx = findNearestPointIndex(currentGpsLat, currentGpsLng);
         
