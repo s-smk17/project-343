@@ -96,6 +96,7 @@
         #btn-locate { flex: 0 0 54px; min-width: 54px; background: var(--surface); border: 2px solid var(--accent); padding: 0; box-sizing: border-box; }
         #btn-locate:active { background: var(--tint); }
         #btn-locate svg { width: 24px; height: 24px; fill: var(--accent); display: block; margin: 0 auto; }
+        #btn-photo { flex: 0 0 54px; min-width: 54px; font-size: 14px; }
 
         .info { text-align: center; font-size: 14px; color: var(--muted); margin-bottom: 5px; line-height: 1.4; }
         .poi-title { font-weight: bold; color: var(--accent); font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
@@ -190,6 +191,7 @@
             <button id="btn-locate" class="action-btn" title="Найти меня">
                 <svg viewBox="0 0 24 24"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
             </button>
+            <button id="btn-photo" class="action-btn" title="Фото точки">📷</button>
             <button id="btn-next" class="action-btn" disabled>Вперед ▶</button>
         </div>
         
@@ -338,6 +340,9 @@
         { num: "9", name: "Фронтовая улица", lat: 59.852910, lng: 30.036047 },
         { num: "10", name: "Кропоткинская улица", lat: 59.854896, lng: 30.020567 },
         { num: "11", name: "Улица Крылова", lat: 59.858147, lng: 30.004907 },
+        { num: "11.1", name: "Летний дворец и Шуваловка", lat: 59.865215, lng: 29.893040 },
+        { num: "11.2", name: "Часовня Иосифа Песнописца", lat: 59.872401, lng: 29.962066 },
+        { num: "11.3", name: "Парк Александрия", lat: 59.874746, lng: 29.946009 },
         { num: "12", name: "Константиновская улица – Николаевская больница", lat: 59.878519, lng: 29.920103 },
         { num: "12.5", name: "Фонтаны", lat: 59.880040, lng: 29.909318, isLandmark: true },
         { num: "13", name: "Разводная улица", lat: 59.880977, lng: 29.902956 },
@@ -554,7 +559,10 @@
         "8": [{ path: "fedor_andrey/new/08 начало о проекте, проспект Буденного_1.mp3" }],
         "8.5": [{ path: "fedor_andrey/new/08.5 продолжение Константиновский дворец)_1.mp3" }],
         "9": [{ path: "fedor_andrey/new/09 Фронтовая улица_1.mp3" }],
-        "11": [{ path: "fedor_andrey/new/11 остановка от ул. Крылова до Николаевской больницы_2_1.mp3", label: "От улицы Крылова до Николаевской больницы" }, { path: "fedor_andrey/11.3 Михайовская дача.mp3", label: "Михайловская дача" }, { path: "fedor_andrey/11.5 Александрия.mp3", label: "Александрия" }],
+        "11": [{ path: "fedor_andrey/new/11 остановка от ул. Крылова до Николаевской больницы_2_1.mp3", label: "От улицы Крылова до Николаевской больницы" }],
+        "11.1": [{ path: "fedor_andrey/11.1 Летний дворец и Шуваловка.mp3" }],
+        "11.2": [{ path: "fedor_andrey/11.2 Часовня Иосифа Песнописца.mp3" }],
+        "11.3": [{ path: "fedor_andrey/11.3 Парк Александрия.mp3" }],
         "12": [{ path: "fedor_andrey/new/12 Николаевская больница_1.mp3" }],
         "12.5": [{ path: "fedor_andrey/new/12.5 о Фонтанах (до Разводной улицы)_1.mp3" }],
         "13": [{ path: "fedor_andrey/new/13 остановка О часовом заводе Ракета (от Разводной до Фабричной)_1.mp3" }],
@@ -823,6 +831,13 @@
         followStarted = false;
         if (isPrecise(getFreshPosition())) refreshLocation();
         else if (!gpsInitialPending) startGps(true);
+    });
+
+    const btnPhoto = document.getElementById('btn-photo');
+    btnPhoto.addEventListener('click', function () {
+        const point = POINTS[currentIndex];
+        photoShownPoint = point;
+        showPhotoPopup(point);
     });
 
     function selectPoint(index) {
