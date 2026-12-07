@@ -73,7 +73,12 @@
         :root[data-theme="dark"] #map { background: var(--page); }
         :root[data-theme="dark"] .map-basemap { filter: url(#night-map-colors); }
         .route-dot { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #fff; border-radius: 50%; background: #123d7a; }
-        .route-dot--landmark { background: #b45309; }
+
+        #photo-popup { position: fixed; inset: 0; z-index: 8000; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.78); padding: 16px; box-sizing: border-box; }
+        #photo-popup[hidden] { display: none; }
+        #photo-popup img { max-width: 100%; max-height: 72%; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); background: var(--surface); }
+        #photo-caption { color: white; font-weight: bold; text-align: center; margin-top: 12px; font-size: 16px; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
+        #photo-hint { color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 6px; text-align: center; }
 
         .gps-status { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; width: max-content; max-width: calc(100% - 116px); box-sizing: border-box; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
         .gps-status.on { background: #28a745; color: white; }
@@ -94,7 +99,6 @@
 
         .info { text-align: center; font-size: 14px; color: var(--muted); margin-bottom: 5px; line-height: 1.4; }
         .poi-title { font-weight: bold; color: var(--accent); font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
-        .poi-title.landmark-title { color: var(--landmark); }
         
         #audio-player { text-align: center; margin: 8px 0; }
         #stop-audio { display: block; width: 100%; max-width: 440px; height: 40px; margin: 0 auto; }
@@ -198,6 +202,12 @@
             <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
             <div class="info" id="audio-error" role="status" hidden></div>
         </div>
+    </div>
+
+    <div id="photo-popup" hidden>
+        <img id="photo-img" alt="">
+        <div id="photo-caption"></div>
+        <div id="photo-hint">Нажмите, чтобы закрыть</div>
     </div>
 </div>
 
@@ -575,6 +585,13 @@
     const FALLBACK_DELAY = 8000;
     const RETRY_INTERVAL = 30000;
 
+    // Фото: папка pic, имя файла совпадает с номером точки (pic/8.5.jpg и т.д.).
+    const PHOTO_FOLDER = 'pic';
+    const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+    const PHOTO_START_RADIUS = 100;
+    const PHOTO_RESET_RADIUS = 150;
+    const PHOTO_DISPLAY_MS = 8000;
+
     let currentIndex = 0;
     let isAutoMode = true;
     let appStarted = false;
@@ -592,6 +609,8 @@
     let followStarted = false;
     let programmaticMove = false;
     let followCoords = null;
+    let photoShownPoint = null;
+    let photoTimer = null;
 
     let map;
     let userPlacemark = null;
@@ -608,6 +627,9 @@
     const audioTitle = document.getElementById('audio-title');
     const stopAudio = document.getElementById('stop-audio');
     const audioError = document.getElementById('audio-error');
+    const photoPopup = document.getElementById('photo-popup');
+    const photoImg = document.getElementById('photo-img');
+    const photoCaption = document.getElementById('photo-caption');
     let autoAudioPoint = null;
     let playingPoint = null;
     let playingTrackIndex = 0;
@@ -828,7 +850,7 @@
         map.geoObjects.add(routeLine);
 
         const dotLayout = ymaps.templateLayoutFactory.createClass(
-            '<div class="route-dot {{ properties.dotClass }}"></div>'
+            '<div class="route-dot"></div>'
         );
         const dots = new ymaps.GeoObjectCollection();
         const numberedMarkers = new ymaps.GeoObjectCollection();
@@ -836,7 +858,6 @@
         POINTS.forEach(function (point, index) {
             const coordinates = [point.lat, point.lng];
             const dot = new ymaps.Placemark(coordinates, {
-                dotClass: point.isLandmark ? 'route-dot--landmark' : '',
                 hintContent: point.num + '. ' + point.name
             }, {
                 iconLayout: dotLayout,
@@ -848,7 +869,7 @@
                 balloonContent: '<b>' + point.num + '. ' + point.name + '</b>',
                 hintContent: point.name
             }, {
-                preset: point.isLandmark ? 'islands#orangeIcon' : 'islands#blueIcon'
+                preset: 'islands#blueIcon'
             });
 
             const select = () => selectPoint(index);
@@ -945,7 +966,10 @@
             if (precise) {
                 const { latitude, longitude } = position.coords;
                 currentIndex = findNearestPointIndex(latitude, longitude);
-                if (!document.hidden) updateAutomaticAudio(latitude, longitude);
+                if (!document.hidden) {
+                    updateAutomaticAudio(latitude, longitude);
+                    updatePhotoPopup(latitude, longitude);
+                }
             }
             updateUI(false);
         }
@@ -1063,6 +1087,47 @@
         if (point !== playingPoint || stopAudio.ended) playAudioTrack(point, 0);
     }
 
+    function updatePhotoPopup(lat, lng) {
+        const point = POINTS[currentIndex];
+        if (photoShownPoint && getDistance(lat, lng, photoShownPoint.lat, photoShownPoint.lng) > PHOTO_RESET_RADIUS) {
+            photoShownPoint = null;
+        }
+        if (point === photoShownPoint || getDistance(lat, lng, point.lat, point.lng) > PHOTO_START_RADIUS) return;
+
+        photoShownPoint = point;
+        showPhotoPopup(point);
+    }
+
+    function showPhotoPopup(point) {
+        hidePhotoPopup();
+        photoCaption.textContent = point.num + '. ' + point.name;
+        photoPopup.hidden = false;
+
+        let extIndex = 0;
+        const tryLoad = () => {
+            if (extIndex >= PHOTO_EXTENSIONS.length) {
+                // Фото для этой точки не найдено — просто закрываем окно.
+                hidePhotoPopup();
+                return;
+            }
+            photoImg.onerror = () => { extIndex++; tryLoad(); };
+            photoImg.onload = () => {
+                if (photoTimer) clearTimeout(photoTimer);
+                photoTimer = setTimeout(hidePhotoPopup, PHOTO_DISPLAY_MS);
+            };
+            photoImg.src = PHOTO_FOLDER + '/' + encodeURIComponent(point.num) + '.' + PHOTO_EXTENSIONS[extIndex];
+        };
+        tryLoad();
+    }
+
+    function hidePhotoPopup() {
+        if (photoTimer) { clearTimeout(photoTimer); photoTimer = null; }
+        photoPopup.hidden = true;
+        photoImg.removeAttribute('src');
+    }
+
+    photoPopup.addEventListener('click', hidePhotoPopup);
+
     function updateUI(centerMap) {
         if (POINTS.length === 0) return;
         
@@ -1070,9 +1135,7 @@
         
         const position = getFreshPosition();
         const nearest = isAutoMode && isPrecise(position);
-        const prefix = point.isLandmark
-            ? nearest ? 'Ближайшая достопримечательность: ' : 'Выбрана достопримечательность: '
-            : nearest ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
+        const prefix = nearest ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
         let distText = '';
         
         if (nearest) {
@@ -1081,7 +1144,7 @@
         }
 
         if (point.isLandmark) {
-            currentPoiText.innerHTML = '<span class="poi-title landmark-title">' + prefix + '★ ' + point.num + ' — ' + point.name + distText + '</span>';
+            currentPoiText.innerHTML = '<span class="poi-title">' + point.name + distText + '</span>';
         } else {
             currentPoiText.innerHTML = '<span class="poi-title">' + prefix + point.num + '. ' + point.name + distText + '</span>';
         }
