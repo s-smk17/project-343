@@ -1,3 +1,747 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Аудиогид 343Э</title>
+    
+    <!-- ВСТАВЬТЕ СВОЙ API-КЛЮЧ ЯНДЕКСА -->
+    <meta id="maps-api" data-src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU">
+
+    <script>
+        const themeStorageKey = '343e-theme';
+        const allowedThemes = ['system', 'light', 'dark'];
+        const systemTheme = window.matchMedia('(prefers-color-scheme: dark)');
+        let themeChoice = 'system';
+
+        try {
+            const savedTheme = localStorage.getItem(themeStorageKey);
+            if (allowedThemes.includes(savedTheme)) themeChoice = savedTheme;
+        } catch {
+            // The app can still use the device theme when storage is unavailable.
+        }
+
+        function applyTheme() {
+            document.documentElement.dataset.theme = themeChoice === 'system'
+                ? (systemTheme.matches ? 'dark' : 'light')
+                : themeChoice;
+        }
+
+        applyTheme();
+        systemTheme.addEventListener('change', applyTheme);
+    </script>
+    <style>
+        :root { color-scheme: light; --page: #f4f4f4; --surface: #fff; --text: #162338; --muted: #4b5563; --accent: #005fcb; --button: #0068dd; --button-active: #0056b3; --disabled: #e2e8f0; --disabled-text: #5b6677; --tint: #eaf3ff; --border: #cbd5e1; --landmark: #9a4608; }
+        :root[data-theme="dark"] { color-scheme: dark; --page: #171d27; --surface: #222a37; --text: #e5edf8; --muted: #b2c0d1; --accent: #9abfff; --button: #206fd5; --button-active: #195bb3; --disabled: #2b384a; --disabled-text: #9aabc0; --tint: #233954; --border: #435671; --landmark: #ffc082; }
+        html, body { height: 100%; margin: 0; padding: 0; font-family: sans-serif; overflow: hidden; background-color: var(--page); color: var(--text); }
+        #start-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--page); z-index: 99999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 20px; box-sizing: border-box; text-align: center; }
+        #start-screen h1 { color: var(--accent); margin-bottom: 10px; }
+        #start-screen p { color: var(--muted); margin-bottom: 30px; max-width: 300px; font-size: 15px; line-height: 1.4; }
+        .start-btn { padding: 15px 30px; font-size: 18px; border: none; border-radius: 50px; background: #28a745; color: white; font-weight: bold; box-shadow: 0 4px 6px rgba(0,0,0,0.2); cursor: pointer; }
+        .start-btn:active { background: #218838; transform: scale(0.98); }
+        .start-btn:disabled { background: var(--disabled); color: var(--disabled-text); cursor: not-allowed; box-shadow: none; transform: none; }
+        #start-screen { overflow-y: auto; justify-content: safe center; }
+        #start-screen .agreement-box { width: min(360px,100%); text-align: left; margin: 0 0 18px; padding: 14px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); }
+        #start-screen .agreement-box p { max-width: none; margin: 0 0 10px; font-size: 13px; }
+        .agreement-box a, .agreement-settings a { color: var(--accent); }
+        .agreement-check { display: flex; align-items: flex-start; gap: 10px; font-size: 15px; line-height: 1.4; cursor: pointer; }
+        .welcome-card { width:min(390px,100%); background:var(--surface); padding:24px; border:1px solid var(--border); border-radius:20px; box-sizing:border-box; text-align:left; }
+        #start-screen .welcome-card h1 { font-size:24px; margin:0 0 24px; }
+        .welcome-card h2 { font-size:21px; margin:0 0 10px; }
+        #start-screen .welcome-card p { margin:0 0 16px; max-width:none; line-height:1.5; }
+        .welcome-docs { border:1px solid var(--border); border-radius:12px; margin-bottom:16px; overflow:hidden; }
+        .welcome-docs a,.welcome-docs button { display:block; padding:14px; min-height:44px; box-sizing:border-box; text-align:left; width:100%; font-size:14px; text-decoration:none; color:var(--accent); }
+        .welcome-docs button { border-top:1px solid var(--border); }
+        #start-screen .welcome-note { font-size:12px; }
+        .welcome-primary,.welcome-secondary { display:block; width:100%; min-height:48px; margin-top:10px; border-radius:12px; padding:10px; font:600 15px sans-serif; cursor:pointer; }
+        .welcome-primary { border:1px solid var(--button); background:var(--button); color:white; }
+        .welcome-secondary { border:1px solid var(--border); background:var(--surface); color:var(--text); }
+        .welcome-link { display:block; border:0; background:none; color:var(--accent); text-decoration:underline; font:inherit; padding:12px 0; cursor:pointer; }
+        .welcome-card button:focus-visible,.welcome-card a:focus-visible { outline:2px solid var(--accent); outline-offset:-2px; }
+        .welcome-card [hidden] { display:none !important; }
+        .agreement-settings { margin-top: 14px; border-top: 1px solid var(--border); padding-top: 12px; }
+        .agreement-settings h3 { font-size: 15px; margin: 0 0 8px; }
+        .agreement-settings p { font-size: 13px; line-height: 1.45; color: var(--muted); margin: 8px 0; }
+        #withdraw-agreement { width: 100%; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 10px; min-height: 44px; padding: 8px; font: inherit; cursor: pointer; }
+        #withdraw-agreement:hover { background: var(--tint); }
+
+        #app-container { display: none; position: fixed; top: 0; bottom: 0; left: 0; right: 0; flex-direction: column; background: var(--surface); }
+        #map-message { position: absolute; inset: 50% 16px auto; text-align: center; color: var(--text); }
+
+        .map-wrapper { flex: 1; position: relative; width: 100%; min-height: 0; }
+        #map { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+        :root[data-theme="dark"] #map { background: var(--page); }
+        :root[data-theme="dark"] .map-basemap { filter: url(#night-map-colors); }
+        .route-dot { position: absolute; top: -4px; left: -4px; width: 8px; height: 8px; box-sizing: border-box; border: 1.5px solid #fff; border-radius: 50%; background: #123d7a; }
+        .route-dot--landmark { background: #b45309; }
+
+        .gps-status { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; width: max-content; max-width: calc(100% - 116px); box-sizing: border-box; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
+        .gps-status.on { background: #28a745; color: white; }
+        .gps-status.searching { background: #854d0e; color: white; }
+        .gps-status.off { background: #dc3545; color: white; }
+
+        .controls { flex-shrink: 0; background: var(--surface); width: 100%; box-sizing: border-box; z-index: 5000; position: relative; box-shadow: 0 -4px 15px rgba(0,0,0,0.15); padding: 15px; padding-bottom: calc(15px + env(safe-area-inset-bottom, 10px)); }
+        .btn-group { display: flex; gap: 8px; margin-bottom: 12px; align-items: stretch; width: 100%; box-sizing: border-box; }
+        
+        button.action-btn { padding: 14px 5px; font-size: 15px; border: none; border-radius: 8px; background: var(--button); color: white; font-weight: bold; display: flex; justify-content: center; align-items: center; box-sizing: border-box; }
+        button.action-btn:active { background: var(--button-active); }
+        button.action-btn:disabled { background: var(--disabled); color: var(--disabled-text); }
+
+        #btn-prev, #btn-next { flex: 1; }
+        #btn-locate { flex: 0 0 54px; min-width: 54px; background: var(--surface); border: 2px solid var(--accent); padding: 0; box-sizing: border-box; }
+        #btn-locate:active { background: var(--tint); }
+        #btn-locate svg { width: 24px; height: 24px; fill: var(--accent); display: block; margin: 0 auto; }
+
+        .info { text-align: center; font-size: 14px; color: var(--muted); margin-bottom: 5px; line-height: 1.4; }
+        .poi-title { font-weight: bold; color: var(--accent); font-size: 16px; display: block; margin-top: 5px; line-height: 1.3; }
+        .poi-title.landmark-title { color: var(--landmark); }
+        
+        #audio-player { text-align: center; margin: 8px 0; }
+        #stop-audio { display: block; width: 100%; max-width: 440px; height: 40px; margin: 0 auto; }
+
+        #btn-settings { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 1600; box-shadow: 0 2px 6px #0003; }
+        .icon-button { display: inline-grid; place-items: center; width: 44px; height: 44px; box-sizing: border-box; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); padding: 0; cursor: pointer; }
+        .icon-button:hover, .icon-button:active { background: var(--tint); }
+        .icon-button:focus-visible, .theme-options input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+        .icon-button svg { width: 22px; height: 22px; }
+        #settings, #legal-notices { width: min(340px, calc(100% - 32px)); max-height: calc(100% - 32px); overflow: auto; box-sizing: border-box; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 12px 36px #0005; }
+        #settings::backdrop, #legal-notices::backdrop { background: #0f172a80; }
+        #legal-notices { width: min(560px, calc(100% - 32px)); }
+        .legal-content { color: var(--muted); font-size: 15px; line-height: 1.5; }
+        .legal-content h3 { color: var(--text); font-size: 16px; margin: 18px 0 6px; }
+        .legal-content p { margin: 0 0 10px; }
+        .legal-content ul { margin: 0; padding-inline-start: 20px; }
+        .legal-content a { color: var(--accent); }
+        .legal-button { background: none; border: 0; color: var(--accent); text-decoration: underline; font: inherit; padding: 10px 0; cursor: pointer; }
+        #start-screen .legal-button { margin-top: 12px; font-size: 14px; }
+        .settings-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+        .settings-header h2 { margin: 0; font-size: 21px; }
+        .theme-options { display: grid; gap: 4px; border: 0; margin: 14px 0 0; padding: 0; }
+        .theme-options legend { font-weight: bold; margin-bottom: 6px; padding: 0; }
+        .theme-options label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 8px; border-radius: 8px; cursor: pointer; }
+        .theme-options label:hover { background: var(--tint); }
+        .theme-options input { margin: 0; accent-color: var(--accent); }
+        .settings-help { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+        .settings-help summary { padding: 8px 0; cursor: pointer; }
+        .settings-help p { margin: 4px 0 10px; color: var(--muted); font-size: 14px; line-height: 1.45; }
+        .settings-link { display: inline-block; margin-top: 8px; color: var(--accent); font-size: 14px; }
+        .version-tag { color: var(--muted); font-size: 13px; margin: 14px 0 0; }
+    </style>
+</head>
+<body>
+<svg width="0" height="0" style="position: absolute" aria-hidden="true">
+    <defs>
+        <!-- Convert light tiles to slate terrain, blue-gray roads and cool labels. -->
+        <filter id="night-map-colors" color-interpolation-filters="sRGB">
+            <feColorMatrix type="matrix" values="
+                 0.373 -1.244  0.070 0 0.898
+                 0.104 -0.668 -0.232 0 0.937
+                 0.389 -1.049 -0.121 0 1.002
+                 0      0      0     1 0"/>
+        </filter>
+    </defs>
+</svg>
+
+<div id="start-screen">
+<div class="welcome-card">
+<h1>Аудиогид 343Э</h1>
+<section id="terms-step" aria-labelledby="terms-step-title">
+<h2 id="terms-step-title">Условия использования</h2>
+<p>Ознакомьтесь с лицензионным соглашением перед началом использования аудиогида.</p>
+<div class="welcome-docs"><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение ↗</a><button type="button" class="welcome-link" data-open-legal>Условия и конфиденциальность ›</button></div>
+<p class="welcome-note">Действует с 03.12.2026. Сервис бесплатный, информационный, без гарантии точности маршрута или расписания.</p>
+<button id="accept-agreement" class="welcome-primary" type="button">Принять</button>
+<button id="decline-agreement" class="welcome-secondary" type="button">Отказаться</button>
+</section>
+<section id="location-step" hidden aria-labelledby="location-step-title">
+<h2 id="location-step-title">Местоположение</h2>
+<p>Разрешите определять ваше местоположение для выбора ближайшей остановки и автоматического запуска аудио. Координаты не записываются в историю сайта; картографический сервис может получать данные при отображении позиции.</p>
+<button id="start-with-location" class="welcome-primary" type="button">Разрешить геолокацию</button>
+<button id="start-without-location" class="welcome-secondary" type="button">Продолжить без геолокации</button>
+<button class="welcome-link" type="button" data-open-legal>Условия и конфиденциальность</button>
+<button id="cancel-start" class="welcome-link" type="button">Отозвать согласие</button>
+</section>
+<section id="declined-step" hidden aria-labelledby="declined-title">
+<h2 id="declined-title">Условия не приняты</h2><p>Аудиогид не запущен. Геолокация и воспроизведение отключены. Вы можете закрыть страницу.</p>
+<button id="review-agreement" class="welcome-secondary" type="button">Вернуться к условиям</button>
+<a class="welcome-link" href="./terms.html" target="_blank" rel="noopener">Читать соглашение</a>
+</section></div></div>
+
+<div id="app-container">
+    <div class="map-wrapper">
+        <div id="map"></div>
+        <button class="icon-button" id="btn-settings" type="button" aria-label="Настройки" aria-haspopup="dialog" aria-controls="settings">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div id="map-message" hidden>Карта не загрузилась. Проверьте интернет. Остановки можно листать кнопками.</div>
+        <div id="gps-status" class="gps-status searching">
+            <span id="gps-icon"></span>
+            <span id="gps-label">Поиск геолокации</span>
+        </div>
+    </div>
+
+    <div class="controls">
+        <div class="btn-group">
+            <button id="btn-prev" class="action-btn" disabled>◀ Назад</button>
+            <button id="btn-locate" class="action-btn" title="Найти меня">
+                <svg viewBox="0 0 24 24"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg>
+            </button>
+            <button id="btn-next" class="action-btn" disabled>Вперед ▶</button>
+        </div>
+        
+        <div class="info" id="status-text" role="status">Поиск геолокации…</div>
+        <div class="info">
+            <span id="current-poi" class="poi-title">Текущая: —</span>
+        </div>
+        <div id="audio-player" hidden>
+            <div class="info" id="audio-title" hidden></div>
+            <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
+            <div class="info" id="audio-error" role="status" hidden></div>
+        </div>
+    </div>
+</div>
+
+<dialog id="settings" aria-labelledby="settings-title">
+    <div class="settings-header">
+        <h2 id="settings-title">Настройки</h2>
+        <form method="dialog">
+            <button class="icon-button" type="submit" aria-label="Закрыть настройки">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </form>
+    </div>
+    <fieldset class="theme-options" id="theme-options">
+        <legend>Тема приложения</legend>
+        <label><input type="radio" name="app-theme" value="light"> Светлая</label>
+        <label><input type="radio" name="app-theme" value="dark"> Тёмная</label>
+        <label><input type="radio" name="app-theme" value="system" checked> Как на устройстве</label>
+    </fieldset>
+    <details class="settings-help">
+        <summary>Как разрешить геолокацию</summary>
+        <p>Разрешите местоположение этому сайту в браузере.</p>
+        <p>На Android откройте «Настройки → Приложения → ваш браузер → Разрешения → Местоположение». Включите точное местоположение, если этот пункт есть.</p>
+        <p>Вернитесь в аудиогид и нажмите «Найти меня».</p>
+    </details>
+    <button class="legal-button settings-link" type="button" data-open-legal aria-haspopup="dialog" aria-controls="legal-notices">Условия и конфиденциальность</button>
+    <section class="agreement-settings" aria-labelledby="agreement-settings-title">
+        <h3 id="agreement-settings-title">Лицензионное соглашение</h3>
+        <a href="./terms.html" target="_blank" rel="noopener">Читать полное соглашение</a>
+        <p id="agreement-settings-status" role="status"></p>
+        <button id="withdraw-agreement" type="button">Отозвать согласие и выйти</button>
+        <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
+        <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
+    </section>
+    <p class="version-tag">Версия V34 · 03.12.2026</p>
+</dialog>
+
+<dialog id="legal-notices" aria-labelledby="legal-title">
+    <div class="settings-header">
+        <h2 id="legal-title">Условия и конфиденциальность</h2>
+        <form method="dialog">
+            <button class="icon-button" type="submit" aria-label="Закрыть документы">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg>
+            </button>
+        </form>
+    </div>
+    <div class="legal-content">
+        <section>
+            <h3>О проекте</h3>
+            <p><strong>Организатор проекта</strong> — ГБОУ школа № 542 Петродворцового района Санкт-Петербурга.</p>
+            <p><strong>Разработчики</strong> — учащиеся школы № 542: Стрельцов Андрей Михайлович, Родин Федор Дмитриевич, Егоров Андрей Александрович, Царев Роман</p>
+            <p><strong>Связь по вопросам проекта</strong> — <a href="mailto:nastya001@mail.ru">nastya001@mail.ru</a>.</p>
+        </section>
+        <section>
+            <h3>Условия использования аудиогида</h3>
+            <p>Аудиогид показывает остановки маршрута 343Э и воспроизводит записи о местах по пути следования. Расписание и дорожная обстановка могут меняться.</p>
+            <p>Воспроизведение записей на сайте доступно бесплатно. Разрешение на дальнейшее использование текстов, записей или музыки следует получать у авторов проекта.</p>
+            <p><a href="./terms.html" target="_blank" rel="noopener">Лицензионное соглашение (публичная оферта)</a> — действует с 03.12.2026.</p>
+        </section>
+        <section>
+            <h3>Открытый исходный код и лицензия</h3>
+            <p>Исходный код веб-версии доступен в публичном репозитории https://s-smk17.github.io/project-343/. Для оригинального программного кода веб-версии действует открытая лицензия MIT. Она позволяет использовать, изменять и распространять код, в том числе в коммерческих целях, при сохранении уведомления об авторских правах и текста лицензии.</p>
+            <p><strong>Статус:</strong> лицензия действует с 03.12.2026.</p>
+            <p>Аудиозаписи, тексты экскурсий, музыка, изображения, транспортные данные, карты и другие сторонние материалы не входят в лицензию на код. Для них действуют собственные условия правообладателей.</p>
+            <ul>
+                <li><a href="https://github.com/s-smk17/project-343/blob/main/LICENSING.md" target="_blank" rel="noopener">Статус лицензирования проекта</a></li>
+                <li><a href="https://github.com/s-smk17/project-343/blob/main/LICENSE-MIT.txt" target="_blank" rel="noopener">Текст лицензии MIT</a></li>
+            </ul>
+        </section>
+        <section>
+            <h3>Геолокация и настройки</h3>
+            <p>С вашего разрешения браузер передаёт странице координаты и их точность. Аудиогид держит последнюю позицию в памяти страницы, чтобы показать её на карте, выбрать ближайшую остановку и запустить запись. В истории на сайте координаты не сохраняются.</p>
+            <p>Геолокация включается отдельным выбором, её можно отключить в настройках аудиогида или браузера. Остановки и записи доступны вручную. Принятие соглашения не является согласием на обработку персональных данных.</p>
+            <p>Выбор темы, выбор использования геолокации (без координат), отметка о принятии условий, редакция документа и дата принятия хранятся локально в браузере, если доступно локальное хранилище. Отметку можно удалить в настройках аудиогида; данные сайта также можно очистить средствами браузера.</p>
+        </section>
+        <section>
+            <h3>Яндекс Карты и GitHub Pages</h3>
+            <p>Яндекс Карты загружаются после принятия условий и запуска аудиогида. Когда включена геолокация, аудиогид может центрировать карту по вашим координатам. По условиям Яндекса сервис может обрабатывать IP-адрес, идентификатор устройства и сведения о местоположении.</p>
+            <p>Страница и аудиофайлы размещены на GitHub Pages. GitHub сообщает, что сохраняет IP-адреса посетителей в целях безопасности.</p>
+            <ul>
+                <li><a href="https://yandex.ru/legal/maps_termsofuse/ru/" target="_blank" rel="noopener">Условия использования Яндекс Карт</a></li>
+                <li><a href="https://yandex.ru/legal/maps_api/ru/" target="_blank" rel="noopener">Условия использования API Яндекс Карт</a></li>
+                <li><a href="https://yandex.ru/legal/confidential/ru/" target="_blank" rel="noopener">Политика конфиденциальности Яндекса</a></li>
+                <li><a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener">Политика конфиденциальности GitHub</a></li>
+            </ul>
+        </section>
+        <section>
+            <h3>Источники проекта</h3>
+            <ul>
+                <li><a href="https://transport.orgp.spb.ru/Portal/" target="_blank" rel="noopener">Транспортный портал Санкт-Петербурга</a> — данные GTFS для линии маршрута.</li>
+                <li><a href="https://github.com/s-smk17/project-343" target="_blank" rel="noopener">Репозиторий проекта 343Э</a></li>
+            </ul>
+        </section>
+    </div>
+</dialog>
+
+<script>
+    const settings = document.getElementById('settings');
+    const legalNotices = document.getElementById('legal-notices');
+    document.querySelectorAll('[data-open-legal]').forEach(button => {
+        button.addEventListener('click', () => legalNotices.showModal());
+    });
+    const themeOptions = document.querySelectorAll('#theme-options input');
+    document.getElementById('btn-settings').addEventListener('click', () => settings.showModal());
+
+    for (const option of themeOptions) {
+        option.checked = option.value === themeChoice;
+        option.addEventListener('change', () => {
+            themeChoice = option.value;
+            applyTheme();
+            try {
+                localStorage.setItem(themeStorageKey, themeChoice);
+            } catch {
+                // The current choice still applies for this visit.
+            }
+        });
+    }
+
+    const POINTS = [
+        { num: "1", name: "Станция метро Проспект Ветеранов", lat: 59.841925, lng: 30.251472 },
+        { num: "2", name: "Улица Солдата Корзуна", lat: 59.833626, lng: 30.217203 },
+        { num: "3", name: "Проспект Маршала Жукова", lat: 59.833122, lng: 30.196659 },
+        { num: "4", name: "Авангардная улица", lat: 59.833096, lng: 30.181858 },
+        { num: "5", name: "Улица Пограничника Гарькавого", lat: 59.835494, lng: 30.146030 },
+        { num: "6", name: "Улица Пионерстроя", lat: 59.835505, lng: 30.128085 },
+        { num: "7", name: "Рогачёвский переулок", lat: 59.841970, lng: 30.130531 },
+        { num: "8", name: "Проспект Будённого", lat: 59.852752, lng: 30.089369 },
+        { num: "8.5", name: "Константиновский дворец", lat: 59.851541, lng: 30.058099, isLandmark: true },
+        { num: "9", name: "Фронтовая улица", lat: 59.852910, lng: 30.036047 },
+        { num: "10", name: "Кропоткинская улица", lat: 59.854896, lng: 30.020567 },
+        { num: "11", name: "Улица Крылова", lat: 59.858147, lng: 30.004907 },
+        { num: "12", name: "Константиновская улица – Николаевская больница", lat: 59.878519, lng: 29.920103 },
+        { num: "12.5", name: "Фонтаны", lat: 59.880040, lng: 29.909318, isLandmark: true },
+        { num: "13", name: "Разводная улица", lat: 59.880977, lng: 29.902956 },
+        { num: "14", name: "Фабричная улица", lat: 59.883181, lng: 29.889367 },
+        { num: "15", name: "Посёлок Просвещения", lat: 59.894253, lng: 29.861075 },
+        { num: "16", name: "Мордвиновка", lat: 59.897920, lng: 29.835040 },
+        { num: "16.5", name: "Новогорская улица", lat: 59.901370, lng: 29.820392 },
+        { num: "17", name: "Мост виадук", lat: 59.899998, lng: 29.814455 },
+        { num: "18", name: "Улица Связи", lat: 59.897904, lng: 29.807719 },
+        { num: "19", name: "Улица Федюнинского", lat: 59.894654, lng: 29.796321 },
+        { num: "20", name: "Ораниенбаумский проспект / Улица Федюнинского, 31", lat: 59.900046, lng: 29.777662 },
+        { num: "21", name: "Улица Федюнинского / Улица Победы", lat: 59.903017, lng: 29.770512 },
+        { num: "22", name: "Швейцарская улица / Улица Победы", lat: 59.906088, lng: 29.772622 },
+        { num: "23", name: "Красноармейская улица", lat: 59.907723, lng: 29.774272 },
+        { num: "24", name: "Александровская улица", lat: 59.909975, lng: 29.774892 },
+        { num: "25", name: "Ломоносов – Владимирская улица", lat: 59.910435, lng: 29.769417 },
+        { num: "26", name: "Ломоносовская межрайонная больница", lat: 59.913697, lng: 29.767054 },
+        { num: "27", name: "Рынок", lat: 59.915455, lng: 29.768334 },
+        { num: "28", name: "Ломоносов – Вокзал", lat: 59.917927, lng: 29.767671 }
+    ];
+
+    // СПб ГКУ «Организатор перевозок», GTFS, маршрут 343Э (track-225144), 03.12.2026.
+    // Направление: Проспект Ветеранов → Ломоносов, вокзал.
+    // https://transport.orgp.spb.ru/Portal/transport/internalapi/gtfs/feed.zip
+    // Для отображения убраны короткие ответвления к остановочным карманам; координаты POINTS не изменены.
+    const ROUTE_COORDINATES = [
+        [59.842018, 30.251368], [59.841951, 30.251333], [59.842277, 30.248866], [59.842302, 30.248669],
+        [59.842305, 30.248481], [59.842288, 30.248342], [59.842251, 30.248181], [59.842195, 30.248022],
+        [59.84136, 30.246068], [59.841283, 30.245894], [59.841375, 30.24574], [59.841591, 30.245382],
+        [59.842074, 30.244579], [59.842132, 30.244482], [59.842215, 30.244345], [59.842274, 30.244246],
+        [59.840517, 30.239303], [59.840252, 30.238539], [59.840189, 30.238358], [59.840139, 30.238236],
+        [59.840062, 30.23803], [59.83996, 30.237767], [59.839829, 30.23743], [59.837885, 30.231945],
+        [59.83777, 30.231616], [59.83735, 30.230417], [59.835076, 30.22301], [59.834989, 30.222726],
+        [59.83493, 30.222506], [59.834889, 30.222363], [59.833965, 30.219157], [59.833791, 30.218411],
+        [59.833708, 30.21803], [59.833664, 30.217771], [59.833604, 30.217463], [59.833599, 30.217424],
+        [59.833484, 30.216448], [59.833398, 30.21529], [59.833387, 30.215013], [59.833375, 30.21418],
+        [59.833355, 30.213294], [59.833344, 30.212837], [59.833329, 30.212266], [59.833326, 30.212137],
+        [59.83331, 30.211442], [59.833297, 30.21085], [59.833288, 30.210372], [59.833288, 30.210245],
+        [59.833269, 30.208156], [59.833199, 30.204587], [59.833193, 30.204286], [59.833187, 30.203915],
+        [59.833185, 30.2037], [59.83318, 30.203315], [59.833129, 30.199375], [59.833088, 30.196356],
+        [59.833099, 30.196359], [59.833049, 30.193751], [59.833029, 30.192344], [59.833033, 30.187036],
+        [59.833037, 30.186532], [59.833059, 30.18425], [59.833067, 30.182625], [59.83307, 30.182358],
+        [59.83307, 30.182129], [59.833076, 30.181895], [59.833074, 30.181869], [59.833083, 30.17651],
+        [59.833085, 30.175722], [59.833083, 30.175558], [59.833088, 30.175183], [59.833092, 30.1748],
+        [59.833096, 30.173675], [59.833111, 30.170451], [59.833118, 30.166623], [59.833202, 30.165597],
+        [59.833252, 30.165238], [59.833299, 30.16492], [59.833334, 30.164693], [59.833457, 30.163887],
+        [59.833734, 30.162073], [59.833969, 30.160536], [59.833995, 30.160361], [59.834044, 30.16003],
+        [59.834108, 30.159607], [59.834131, 30.159454], [59.834257, 30.158615], [59.834543, 30.156749],
+        [59.834588, 30.156457], [59.834644, 30.156107], [59.834676, 30.155847], [59.834741, 30.155429],
+        [59.835072, 30.153405], [59.83529, 30.151891], [59.835418, 30.150454], [59.835484, 30.148528],
+        [59.835486, 30.146958], [59.835475, 30.14606], [59.83547, 30.146043], [59.835477, 30.143581],
+        [59.835483, 30.143258], [59.83548, 30.139064], [59.835467, 30.134297], [59.835468, 30.131996],
+        [59.835457, 30.128481], [59.835451, 30.128086], [59.83545, 30.128053], [59.835452, 30.127592],
+        [59.835466, 30.127292], [59.835728, 30.127288], [59.836292, 30.127274], [59.836645, 30.127311],
+        [59.83672, 30.127329], [59.837032, 30.127521], [59.837606, 30.12794], [59.837978, 30.12818],
+        [59.838381, 30.128458], [59.838483, 30.128528], [59.838573, 30.12859], [59.838653, 30.128645],
+        [59.838684, 30.128667], [59.838785, 30.128738], [59.839369, 30.129147], [59.840024, 30.129623],
+        [59.840313, 30.129829], [59.840893, 30.130189], [59.841109, 30.130294], [59.841184, 30.130312],
+        [59.841485, 30.130367], [59.841638, 30.130377], [59.841748, 30.130376], [59.841923, 30.130368],
+        [59.841957, 30.130368], [59.841968, 30.130374], [59.842087, 30.13036], [59.842778, 30.130328],
+        [59.84317, 30.130309], [59.84328, 30.130304], [59.843538, 30.130292], [59.843575, 30.13029],
+        [59.843778, 30.130281], [59.844257, 30.130258], [59.844532, 30.130245], [59.844594, 30.130242],
+        [59.844693, 30.130238], [59.844784, 30.130233], [59.844823, 30.130232], [59.845117, 30.130218],
+        [59.845589, 30.130196], [59.845852, 30.130183], [59.845915, 30.13018], [59.847094, 30.130125],
+        [59.847163, 30.130123], [59.847238, 30.130141], [59.847297, 30.13012], [59.847331, 30.130076],
+        [59.847379, 30.129987], [59.847429, 30.129886], [59.84752, 30.129466], [59.847657, 30.128928],
+        [59.84869, 30.125184], [59.848773, 30.124886], [59.84883, 30.124681], [59.848908, 30.124397],
+        [59.849011, 30.124024], [59.849145, 30.123537], [59.849846, 30.12099], [59.849915, 30.120744],
+        [59.850586, 30.118312], [59.850615, 30.118205], [59.85131, 30.115689], [59.851633, 30.114556],
+        [59.851691, 30.114345], [59.851946, 30.113422], [59.85203, 30.113096], [59.852076, 30.112901],
+        [59.852114, 30.112712], [59.852152, 30.112468], [59.852202, 30.112084], [59.852289, 30.111318],
+        [59.852537, 30.108975], [59.852694, 30.107477], [59.852777, 30.10673], [59.852878, 30.105707],
+        [59.852934, 30.105198], [59.853101, 30.103667], [59.853226, 30.102552], [59.853247, 30.102355],
+        [59.853281, 30.10205], [59.853287, 30.101993], [59.853314, 30.101747], [59.853389, 30.101067],
+        [59.853442, 30.100586], [59.853494, 30.100114], [59.853691, 30.098213], [59.853806, 30.097154],
+        [59.853862, 30.096632], [59.853884, 30.096407], [59.853896, 30.096215], [59.853903, 30.095981],
+        [59.853901, 30.09576], [59.853892, 30.095528], [59.853865, 30.095262], [59.853822, 30.094954],
+        [59.853783, 30.094743], [59.85371, 30.094385], [59.853448, 30.093089], [59.853266, 30.092169],
+        [59.853016, 30.090973], [59.852885, 30.09036], [59.85285, 30.090168], [59.852715, 30.089476],
+        [59.852662, 30.089209], [59.852583, 30.088808], [59.852501, 30.088401], [59.852469, 30.088248],
+        [59.852164, 30.086707], [59.852103, 30.08635], [59.852058, 30.085983], [59.852022, 30.085621],
+        [59.852008, 30.085372], [59.851998, 30.085076], [59.85197, 30.083335], [59.851947, 30.08221],
+        [59.85193, 30.081085], [59.851928, 30.08043], [59.851919, 30.079957], [59.851878, 30.077709],
+        [59.851875, 30.077483], [59.851855, 30.076119], [59.851822, 30.074479], [59.851816, 30.074215],
+        [59.851807, 30.073495], [59.851782, 30.071964], [59.851772, 30.071538], [59.851748, 30.070285],
+        [59.851742, 30.070021], [59.851734, 30.069652], [59.851727, 30.069152], [59.851711, 30.068355],
+        [59.851686, 30.066849], [59.851682, 30.066606], [59.851679, 30.066425], [59.851659, 30.065236],
+        [59.851633, 30.063703], [59.851622, 30.063054], [59.851618, 30.062786], [59.85161, 30.062314],
+        [59.851597, 30.061534], [59.851589, 30.061078], [59.851583, 30.060722], [59.851553, 30.05887],
+        [59.851547, 30.058095], [59.851521, 30.056933], [59.851483, 30.054901], [59.851476, 30.054561],
+        [59.851469, 30.054281], [59.851466, 30.053967], [59.851458, 30.053466], [59.851418, 30.051626],
+        [59.851398, 30.050595], [59.851379, 30.049619], [59.851373, 30.048993], [59.851367, 30.048481],
+        [59.851363, 30.048107], [59.851362, 30.047442], [59.851361, 30.047019], [59.851346, 30.046019],
+        [59.85135, 30.04574], [59.851359, 30.045471], [59.851383, 30.045246], [59.85142, 30.045033],
+        [59.851507, 30.044705], [59.851582, 30.04448], [59.851649, 30.044322], [59.851796, 30.044056],
+        [59.85192, 30.043842], [59.852046, 30.043611], [59.852102, 30.043496], [59.852164, 30.043348],
+        [59.852228, 30.043152], [59.852275, 30.042937], [59.85231, 30.042723], [59.85232, 30.04256],
+        [59.852336, 30.042264], [59.85236, 30.041511], [59.852381, 30.040806], [59.852398, 30.040371],
+        [59.852434, 30.039907], [59.852487, 30.039384], [59.852587, 30.03855], [59.852701, 30.037553],
+        [59.852724, 30.037347], [59.852752, 30.037061], [59.852804, 30.036609], [59.852818, 30.036485],
+        [59.852839, 30.036307], [59.852884, 30.035967], [59.852886, 30.035941], [59.852897, 30.035836],
+        [59.852957, 30.035283], [59.853033, 30.034622], [59.853071, 30.034287], [59.853138, 30.03371],
+        [59.853257, 30.032647], [59.853292, 30.032334], [59.853427, 30.031159], [59.853528, 30.03029],
+        [59.853628, 30.029387], [59.8537, 30.028741], [59.853849, 30.027408], [59.85388, 30.027132],
+        [59.854032, 30.025808], [59.854049, 30.025656], [59.854092, 30.0253], [59.85425, 30.02398],
+        [59.854385, 30.022764], [59.85443, 30.02251], [59.854483, 30.022242], [59.85466, 30.02136],
+        [59.854678, 30.021278], [59.854713, 30.021113], [59.854844, 30.020558], [59.854847, 30.02056],
+        [59.85502, 30.019659], [59.855105, 30.019252], [59.855188, 30.01887], [59.855652, 30.016609],
+        [59.856669, 30.011739], [59.85671, 30.011552], [59.856941, 30.010438], [59.857226, 30.009105],
+        [59.857461, 30.007934], [59.857581, 30.007351], [59.857613, 30.0072], [59.857903, 30.005801],
+        [59.858026, 30.005236], [59.858096, 30.004893], [59.858096, 30.004883], [59.858137, 30.004675],
+        [59.858251, 30.004103], [59.858802, 30.001438], [59.859222, 29.999384], [59.859749, 29.996855],
+        [59.860082, 29.995246], [59.860174, 29.994829], [59.860267, 29.994441], [59.860351, 29.994158],
+        [59.86042, 29.994], [59.86054, 29.993702], [59.861171, 29.992249], [59.861347, 29.991855],
+        [59.861435, 29.991652], [59.861715, 29.991025], [59.861924, 29.990541], [59.863023, 29.988006],
+        [59.863868, 29.986029], [59.864315, 29.985006], [59.864693, 29.984112], [59.865415, 29.982454],
+        [59.86582, 29.981527], [59.867745, 29.977072], [59.867827, 29.976876], [59.868087, 29.976311],
+        [59.868144, 29.976191], [59.868993, 29.974173], [59.869063, 29.974015], [59.87002, 29.971858],
+        [59.870378, 29.971008], [59.870648, 29.970381], [59.870756, 29.970129], [59.87085, 29.969929],
+        [59.87096, 29.969682], [59.871234, 29.96902], [59.871327, 29.968751], [59.871397, 29.968521],
+        [59.871503, 29.968048], [59.871599, 29.967507], [59.87174, 29.966528], [59.872403, 29.961981],
+        [59.872748, 29.959703], [59.872789, 29.959359], [59.872827, 29.959073], [59.87289, 29.958625],
+        [59.872959, 29.958188], [59.873037, 29.957632], [59.873105, 29.95719], [59.873303, 29.955785],
+        [59.873509, 29.95439], [59.873713, 29.95306], [59.873782, 29.952603], [59.873908, 29.951737],
+        [59.873955, 29.951411], [59.874099, 29.950441], [59.874173, 29.949909], [59.874738, 29.946053],
+        [59.874826, 29.945435], [59.875009, 29.944099], [59.87611, 29.936415], [59.877227, 29.928734],
+        [59.877259, 29.928507], [59.877282, 29.928338], [59.877644, 29.925942], [59.877784, 29.924976],
+        [59.878005, 29.923382], [59.878035, 29.923175], [59.878063, 29.92298], [59.878432, 29.920459],
+        [59.878487, 29.920061], [59.878503, 29.91994], [59.878549, 29.919591], [59.878576, 29.919389],
+        [59.878606, 29.919141], [59.87922, 29.914835], [59.879244, 29.914677], [59.879266, 29.914523],
+        [59.879406, 29.913595], [59.879458, 29.913294], [59.880007, 29.909502], [59.88004, 29.909259],
+        [59.880061, 29.9091], [59.880213, 29.908053], [59.880396, 29.906788], [59.880471, 29.906273],
+        [59.88083, 29.903782], [59.880843, 29.903692], [59.880871, 29.9035], [59.880902, 29.903269],
+        [59.880955, 29.902917], [59.880976, 29.902814], [59.880971, 29.902809], [59.881413, 29.899785],
+        [59.88203, 29.895512], [59.882059, 29.895327], [59.882086, 29.895132], [59.882162, 29.894618],
+        [59.882722, 29.890905], [59.882868, 29.889904], [59.882924, 29.889594], [59.883028, 29.889281],
+        [59.883188, 29.889119], [59.88322, 29.888837], [59.883331, 29.888535], [59.883933, 29.887285],
+        [59.88401, 29.887125], [59.884264, 29.886598], [59.884578, 29.885944], [59.884763, 29.885558],
+        [59.884865, 29.885328], [59.884967, 29.885107], [59.885043, 29.884959], [59.887556, 29.880068],
+        [59.888357, 29.878493], [59.888871, 29.877549], [59.888965, 29.877385], [59.889043, 29.877256],
+        [59.889133, 29.877208], [59.889246, 29.8772], [59.889352, 29.877238], [59.890307, 29.877725],
+        [59.890615, 29.877887], [59.890775, 29.877889], [59.890911, 29.877852], [59.891088, 29.877718],
+        [59.891166, 29.877624], [59.891304, 29.877267], [59.891805, 29.875268], [59.892209, 29.873739],
+        [59.892383, 29.873047], [59.892497, 29.8725], [59.892657, 29.87115], [59.892851, 29.869866],
+        [59.893419, 29.866464], [59.893936, 29.863618], [59.893957, 29.86348], [59.894031, 29.863005],
+        [59.894121, 29.862526], [59.894125, 29.862485], [59.894217, 29.861303], [59.894224, 29.861148],
+        [59.894235, 29.860909], [59.894315, 29.859202], [59.894333, 29.858855], [59.894369, 29.858044],
+        [59.89438, 29.857797], [59.894311, 29.852686], [59.894326, 29.852271], [59.894357, 29.85194],
+        [59.89445, 29.85142], [59.895577, 29.845651], [59.895623, 29.845401], [59.895886, 29.844017],
+        [59.895991, 29.843437], [59.896113, 29.842808], [59.896158, 29.842607], [59.896218, 29.842406],
+        [59.896311, 29.842225], [59.896399, 29.842069], [59.896588, 29.841793], [59.896958, 29.841231],
+        [59.89714, 29.84086], [59.897291, 29.840413], [59.897492, 29.839702], [59.897659, 29.83899],
+        [59.897733, 29.838626], [59.89778, 29.838227], [59.897775, 29.837822], [59.897743, 29.837459],
+        [59.897699, 29.837026], [59.897661, 29.836533], [59.897684, 29.836193], [59.897725, 29.835906],
+        [59.897804, 29.835446], [59.897861, 29.835099], [59.897884, 29.834958], [59.898522, 29.830705],
+        [59.898615, 29.830165], [59.89866, 29.829901], [59.898879, 29.829031], [59.89917, 29.828114],
+        [59.899282, 29.82768], [59.899649, 29.826258], [59.900013, 29.824911], [59.900342, 29.823828],
+        [59.900627, 29.822924], [59.901128, 29.821032], [59.901237, 29.820688], [59.901325, 29.820353],
+        [59.901625, 29.819265], [59.901751, 29.81876], [59.901884, 29.818449], [59.902048, 29.818113],
+        [59.902367, 29.81752], [59.902135, 29.816891], [59.90201, 29.81647], [59.901964, 29.816336],
+        [59.901899, 29.816176], [59.901844, 29.816075], [59.901829, 29.816059], [59.901772, 29.815997],
+        [59.90167, 29.815957], [59.901525, 29.815977], [59.901398, 29.81599], [59.901314, 29.815976],
+        [59.90121, 29.815942], [59.901111, 29.81586], [59.901006, 29.815742], [59.90088, 29.815615],
+        [59.900585, 29.815224], [59.900481, 29.815082], [59.899979, 29.81449], [59.89997, 29.814467],
+        [59.89967, 29.814214], [59.899516, 29.814096], [59.899444, 29.814047], [59.899377, 29.813998],
+        [59.899315, 29.813919], [59.899272, 29.813844], [59.899243, 29.813739], [59.899219, 29.813603],
+        [59.899208, 29.813435], [59.899211, 29.813082], [59.899227, 29.812608], [59.899216, 29.812285],
+        [59.899191, 29.812063], [59.899147, 29.81185], [59.899093, 29.811664], [59.898904, 29.811056],
+        [59.898798, 29.810726], [59.898351, 29.809266], [59.898107, 29.808474], [59.897854, 29.80767],
+        [59.897858, 29.807652], [59.897631, 29.806922], [59.897626, 29.806906], [59.897592, 29.806799],
+        [59.897527, 29.806598], [59.897469, 29.806396], [59.897395, 29.806138], [59.897291, 29.805779],
+        [59.896687, 29.803862], [59.896416, 29.803028], [59.896144, 29.802386], [59.896043, 29.802112],
+        [59.895963, 29.801849], [59.895847, 29.801362], [59.895609, 29.800538], [59.895296, 29.799557],
+        [59.89507, 29.798468], [59.894847, 29.79744], [59.894737, 29.796807], [59.894693, 29.796536],
+        [59.894637, 29.796195], [59.894591, 29.795781], [59.894593, 29.795577], [59.89462, 29.795367],
+        [59.89473, 29.795091], [59.894847, 29.794832], [59.895538, 29.793506], [59.896577, 29.791636],
+        [59.89685, 29.791017], [59.896999, 29.790596], [59.897164, 29.790007], [59.89761, 29.788173],
+        [59.898553, 29.784086], [59.898601, 29.783901], [59.89885, 29.782793], [59.899437, 29.780256],
+        [59.899824, 29.778593], [59.899879, 29.778344], [59.899914, 29.778181], [59.899979, 29.777887],
+        [59.900047, 29.777541], [59.900157, 29.776981], [59.900451, 29.775666], [59.900494, 29.775475],
+        [59.900558, 29.775188], [59.900604, 29.774983], [59.900866, 29.773874], [59.901448, 29.77141],
+        [59.901778, 29.769976], [59.901836, 29.769723], [59.901957, 29.769794], [59.902445, 29.770078],
+        [59.902554, 29.77014], [59.903047, 29.770413], [59.90306, 29.77042], [59.903338, 29.770566],
+        [59.903678, 29.770758], [59.903853, 29.770857], [59.903931, 29.770901], [59.904007, 29.770944],
+        [59.904248, 29.77108], [59.904657, 29.771312], [59.905176, 29.771605], [59.905522, 29.771951],
+        [59.905579, 29.772031], [59.90564, 29.772105], [59.905906, 29.77236], [59.906031, 29.772463],
+        [59.906093, 29.77252], [59.906313, 29.772708], [59.906587, 29.772952], [59.907062, 29.773358],
+        [59.907549, 29.773776], [59.907566, 29.773789], [59.907687, 29.774147], [59.907769, 29.774215],
+        [59.907906, 29.774328], [59.907998, 29.774404], [59.90883, 29.775093], [59.909667, 29.775798],
+        [59.90975, 29.77587], [59.909824, 29.77553], [59.909862, 29.775333], [59.909899, 29.775138],
+        [59.909967, 29.774798], [59.909971, 29.774775], [59.910068, 29.774214], [59.910154, 29.773718],
+        [59.910171, 29.773619], [59.910204, 29.773396], [59.910229, 29.773173], [59.91026, 29.772498],
+        [59.910292, 29.771711], [59.910347, 29.770333], [59.910362, 29.76997], [59.910366, 29.769869],
+        [59.91037, 29.769768], [59.910374, 29.769671], [59.91039, 29.76927], [59.910397, 29.769108],
+        [59.910421, 29.768348], [59.910459, 29.767313], [59.910493, 29.766506], [59.91051, 29.766384],
+        [59.910586, 29.766392], [59.911586, 29.766559], [59.912894, 29.766829], [59.913075, 29.766858],
+        [59.913288, 29.766892], [59.913683, 29.766965], [59.913694, 29.766957], [59.913983, 29.767031],
+        [59.914128, 29.767065], [59.914196, 29.767074], [59.914236, 29.767095], [59.914243, 29.766909],
+        [59.914282, 29.765849], [59.914298, 29.7655], [59.914393, 29.76557], [59.914628, 29.76583],
+        [59.915545, 29.766839], [59.915526, 29.767113], [59.915506, 29.767462], [59.915459, 29.768342],
+        [59.915702, 29.768406], [59.916016, 29.768484], [59.916214, 29.768561], [59.916433, 29.768678],
+        [59.916619, 29.768776], [59.916772, 29.768859], [59.916941, 29.768943], [59.917094, 29.769028],
+        [59.917175, 29.769067], [59.917255, 29.769116], [59.917362, 29.769208], [59.917445, 29.769286],
+        [59.917535, 29.769406], [59.917576, 29.769453], [59.917603, 29.769304], [59.917645, 29.769043],
+        [59.917694, 29.768805], [59.917721, 29.768609], [59.917775, 29.768601], [59.917866, 29.768583],
+        [59.917954, 29.767975], [59.918039, 29.767446], [59.91817, 29.76752]
+    ];
+
+    const STOP_AUDIO = {
+        "1": [{ path: "fedor_andrey/new/01 Проспект Ветеранов.mp3" }],
+        "2": [{ path: "fedor_andrey/new/02 Корзуна.mp3" }],
+        "3": [{ path: "fedor_andrey/new/03 Жукова.mp3" }],
+        "4": [{ path: "fedor_andrey/new/вв" }],
+        "8": [{ path: "fedor_andrey/new/08 начало о проекте, проспект Буденного_1.mp3" }],
+        "8.5": [{ path: "fedor_andrey/new/08.5 продолжение Константиновский дворец)_1.mp3" }],
+        "9": [{ path: "fedor_andrey/new/09 Фронтовая улица_1.mp3" }],
+        "11": [{ path: "fedor_andrey/new/11 остановка от ул. Крылова до Николаевской больницы_2_1.mp3", label: "От улицы Крылова до Николаевской больницы" }, { path: "fedor_andrey/11.3 Михайовская дача.mp3", label: "Михайловская дача" }, { path: "fedor_andrey/11.5 Александрия.mp3", label: "Александрия" }],
+        "12": [{ path: "fedor_andrey/new/12 Николаевская больница_1.mp3" }],
+        "12.5": [{ path: "fedor_andrey/new/12.5 о Фонтанах (до Разводной улицы)_1.mp3" }],
+        "13": [{ path: "fedor_andrey/new/13 остановка О часовом заводе Ракета (от Разводной до Фабричной)_1.mp3" }],
+        "14": [{ path: "fedor_andrey/new/14 остановка Фабричная улица_1_1.mp3" }],
+        "15": [{ path: "fedor_andrey/new/15 остановка Пос. просв. Сергеевка.mp3" }],
+        "16": [{ path: "fedor_andrey/new/16 остановка Мордвиновка (1)_1.mp3" }],
+        "16.5": [{ path: "fedor_andrey/new/16.5 Новогорская улица_1.mp3" }],
+        "17": [{ path: "fedor_andrey/new/17 мост виадук.mp3" }],
+        "18": [{ path: "fedor_andrey/new/18 остановка Ул. Связи_1.mp3" }],
+        "19": [{ path: "fedor_andrey/new/19 остановка ул. Федюнинского_1.mp3" }],
+        "20": [{ path: "fedor_andrey/new/20 остановка Ораниенбаумский проспект_1.mp3" }],
+        "21": [{ path: "fedor_andrey/new/21 ост ул Федюнинского-ул Победы_1.mp3" }],
+        "22": [{ path: "fedor_andrey/new/22 остановка Швейцарская ул - Победы_1.mp3" }],
+        "23": [{ path: "fedor_andrey/new/23 остановка Красноармейская ул_1.mp3" }],
+        "24": [{ path: "fedor_andrey/new/24 остановка Александровская улица_1.mp3" }],
+        "25": [{ path: "fedor_andrey/new/25 остановка Владимирская улица_1.mp3" }],
+        "26": [{ path: "fedor_andrey/new/26 остановка Межрайонная Ломоносовская больница_1.mp3" }],
+        "27": [{ path: "fedor_andrey/new/27 рынок_1.mp3", label: "От больницы до вокзала" }],
+        "28": [{ path: "fedor_andrey/new/28 остановка Ломоносов, вокзал_1.mp3" }]
+    };
+
+    const DEFAULT_LAT = 59.841925; 
+    const DEFAULT_LNG = 30.251472;
+    const PRECISE_ACCURACY = 75;
+    const AUDIO_START_RADIUS = 100;
+    const AUDIO_RESET_RADIUS = 150;
+    const MAX_POSITION_AGE = 45000;
+    const FALLBACK_DELAY = 8000;
+    const RETRY_INTERVAL = 30000;
+
+    let currentIndex = 0;
+    let isAutoMode = true;
+    let appStarted = false;
+    let gpsTimer = null;
+    let locationEnabled = false;
+    let gpsWatchId = null;
+    let gpsInitialPending = false;
+    let gpsRequest = 0;
+    let gpsStartedAt = 0;
+    let nextFallbackAt = 0;
+    let gpsPosition = null;
+    let gpsError = '';
+    let gpsBlocked = false;
+    let centerOnLocation = true;
+    let followStarted = false;
+    let programmaticMove = false;
+    let followCoords = null;
+
+    let map;
+    let userPlacemark = null;
+    
+    const statusText = document.getElementById('status-text');
+    const currentPoiText = document.getElementById('current-poi');
+    const btnPrev = document.getElementById('btn-prev');
+    const btnNext = document.getElementById('btn-next');
+    const btnLocate = document.getElementById('btn-locate');
+    const gpsStatusBar = document.getElementById('gps-status');
+    const gpsIcon = document.getElementById('gps-icon');
+    const gpsLabel = document.getElementById('gps-label');
+    const audioPlayer = document.getElementById('audio-player');
+    const audioTitle = document.getElementById('audio-title');
+    const stopAudio = document.getElementById('stop-audio');
+    const audioError = document.getElementById('audio-error');
+    let autoAudioPoint = null;
+    let playingPoint = null;
+    let playingTrackIndex = 0;
+    let audioRequest = 0;
+
+    const svgGpsOn = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>';
+    const svgGpsOff = '<svg width="18" height="18" viewBox="0 0 24 24" fill="white"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/><line x1="1" y1="1" x2="23" y2="23" stroke="white" stroke-width="3"/></svg>';
+
+    function stopGps() {
+        // Ignore callbacks from earlier location requests.
+        gpsRequest++;
+        gpsInitialPending = false;
+        if (gpsWatchId !== null) {
+            navigator.geolocation.clearWatch(gpsWatchId);
+            gpsWatchId = null;
+        }
+    }
+
+    function startGps(requestFirstFix = false) {
+        if (!appStarted || !locationEnabled) return;
+        stopGps();
+        gpsBlocked = false;
+        gpsError = '';
+
+        if (!window.isSecureContext || !navigator.geolocation) {
+            gpsBlocked = true;
+            gpsError = 'Откройте аудиогид по HTTPS в браузере с поддержкой геолокации.';
+            refreshLocation();
+            return;
+        }
+
+        gpsStartedAt = Date.now();
+        const request = gpsRequest;
+        if (requestFirstFix) {
+            gpsInitialPending = true;
+            function finishInitialRequest() {
+                if (request !== gpsRequest) return;
+                gpsInitialPending = false;
+                if (!document.hidden) startGpsWatch(request);
+            }
+            navigator.geolocation.getCurrentPosition(
+                position => {
+                    onGpsPosition(position, request);
+                    finishInitialRequest();
+                },
+                error => {
+                    onGpsError(error, request);
+                    finishInitialRequest();
+                },
+                { enableHighAccuracy: true, maximumAge: 0, timeout: 12000 }
+            );
+        } else {
+            startGpsWatch(request);
+        }
+        refreshLocation();
+    }
+
+    function startGpsWatch(request) {
+        nextFallbackAt = Date.now() + FALLBACK_DELAY;
+        gpsWatchId = navigator.geolocation.watchPosition(
+            position => onGpsPosition(position, request),
+            error => onGpsError(error, request),
+            { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
+        );
+    }
+
+    function requestApproximatePosition() {
+        nextFallbackAt = Date.now() + RETRY_INTERVAL;
+        const request = gpsRequest;
+        navigator.geolocation.getCurrentPosition(
+            position => onGpsPosition(position, request),
+            error => onGpsError(error, request),
+            { enableHighAccuracy: false, maximumAge: 0, timeout: 12000 }
+        );
+    }
+
+    const agreementKey='343e-agreement', agreementRevision='2026-12-03-active-1';
+    const settingsAgreementStatus=document.getElementById('agreement-settings-status'), locationStatus=document.getElementById('location-settings-status'), locationToggle=document.getElementById('location-settings-toggle');
+    let acceptedAgreement=null;
+    const wasWithdrawn=location.hash==='#agreement-withdrawn';
+    try { if(!wasWithdrawn){const saved=JSON.parse(localStorage.getItem(agreementKey)||'null'); if(saved && saved.revision===agreementRevision && typeof saved.acceptedAt==='string' && Number.isFinite(Date.parse(saved.acceptedAt))) acceptedAgreement=saved;} } catch {}
+    function showWelcomeStep(id){for(const step of ['terms-step','location-step','declined-step']) document.getElementById(step).hidden=step!==id;}
+    function syncAgreement(){
+        settingsAgreementStatus.textContent=acceptedAgreement?'Условия приняты: '+new Date(acceptedAgreement.acceptedAt).toLocaleString('ru-RU'):'Условия не приняты.';
+        locationStatus.textContent=locationEnabled?'Геолокация включена.':'Геолокация отключена.';
+        locationToggle.textContent=locationEnabled?'Отключить геолокацию':'Включить геолокацию';
+    }
+    function removeAcceptance(){acceptedAgreement=null;try{localStorage.removeItem(agreementKey)}catch{} history.replaceState(null,'',location.pathname+location.search+'#agreement-withdrawn');syncAgreement();}
+    function declineAgreement(){removeAcceptance();showWelcomeStep('declined-step');}
+    // Persist the independent location choice alongside the current agreement.
+    function saveLocationChoice(enabled) {
+        if (!acceptedAgreement) return;
+        acceptedAgreement.locationEnabled = enabled === true;
+        try { localStorage.setItem(agreementKey,JSON.stringify(acceptedAgreement)); } catch {}
+    }
+    // Returning visitors with a saved agreement go straight to the map.
+    // Keep the first-time location choice separate from the agreement.
+    if (wasWithdrawn) showWelcomeStep('declined-step');
+    else if (!acceptedAgreement) showWelcomeStep('terms-step');
+    else if (typeof acceptedAgreement.locationEnabled !== 'boolean') showWelcomeStep('location-step');
+    else showWelcomeStep(null);
+    syncAgreement();
+    document.getElementById('accept-agreement').addEventListener('click',()=>{acceptedAgreement={revision:agreementRevision,acceptedAt:new Date().toISOString()};try{localStorage.setItem(agreementKey,JSON.stringify(acceptedAgreement))}catch{} history.replaceState(null,'',location.pathname+location.search);syncAgreement();showWelcomeStep('location-step');});
+    document.getElementById('decline-agreement').addEventListener('click',declineAgreement);
+    document.getElementById('cancel-start').addEventListener('click',declineAgreement);
+    document.getElementById('review-agreement').addEventListener('click',()=>showWelcomeStep('terms-step'));
+    document.getElementById('start-with-location').addEventListener('click',()=>startApp(true));
+    document.getElementById('start-without-location').addEventListener('click',()=>startApp(false));
+    document.getElementById('withdraw-agreement').addEventListener('click',()=>{appStarted=false;locationEnabled=false;if(gpsTimer!==null)clearInterval(gpsTimer);gpsTimer=null;stopGps();gpsPosition=null;audioRequest++;playingPoint=null;stopAudio.pause();stopAudio.removeAttribute('src');stopAudio.load();removeAcceptance();location.reload();});
+    function enableLocation(){if(!appStarted||!acceptedAgreement)return;if(!locationEnabled&&!window.confirm('Разрешить аудиогиду определять ваше местоположение для выбора остановок и отображения позиции на Яндекс Картах?'))return;locationEnabled=true;saveLocationChoice(true);isAutoMode=true;centerOnLocation=true;followStarted=false;syncAgreement();startGps(true);}
+    function disableLocation(){locationEnabled=false;saveLocationChoice(false);stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}
+    locationToggle.addEventListener('click',()=>locationEnabled?disableLocation():enableLocation());
+    function startApp(useLocation, userInitiated = true){
+        if(appStarted||!acceptedAgreement)return;
+        locationEnabled=useLocation===true;saveLocationChoice(locationEnabled);syncAgreement();
+        appStarted = true;
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('app-container').style.display = 'flex';
+
+        // Only try to unlock audio during a user gesture. On automatic entry,
+        // browsers may require the listener to press Play in the audio player.
+        if (userInitiated) {
+            stopAudio.src = 'data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';
+            stopAudio.play().catch(() => {});
+        }
+        if(locationEnabled)startGps(true);else{gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';refreshLocation();}
+
+        const mapsScript = document.createElement('script');
+        mapsScript.async = true;
+        const mapMessage = document.getElementById('map-message');
+        function showMapError() {
+            mapMessage.hidden = false;
+        }
+
         function initializeMap() {
             if (!window.ymaps) {
                 showMapError();
@@ -23,3 +767,351 @@
                 setTimeout(() => map.container.fitToViewport(), 300);
             }, showMapError);
         }
+
+        if (window.ymaps) {
+            initializeMap();
+        } else {
+            mapsScript.addEventListener('load', initializeMap, { once: true });
+            mapsScript.addEventListener('error', showMapError, { once: true });
+            mapsScript.src = document.getElementById('maps-api').dataset.src;
+            document.head.appendChild(mapsScript);
+        }
+
+        gpsTimer = setInterval(checkGps, 4000);
+    }
+
+    document.addEventListener('visibilitychange', function () {
+        // Android can briefly hide the page while showing its permission prompt.
+        if (!appStarted || !locationEnabled || gpsInitialPending) return;
+        if (document.hidden) stopGps();
+        else startGps();
+    });
+    window.addEventListener('online', () => {
+        if (appStarted && locationEnabled && !document.hidden && !gpsBlocked && !gpsInitialPending && !isPrecise(getFreshPosition())) startGps();
+    });
+    window.addEventListener('pagehide', stopGps);
+    window.addEventListener('pageshow', event => {
+        if (event.persisted && appStarted && locationEnabled && gpsWatchId === null && !gpsInitialPending && !document.hidden) startGps();
+    });
+
+    btnLocate.addEventListener('click', function () {
+        if (!locationEnabled) { enableLocation(); return; }
+        isAutoMode = true;
+        centerOnLocation = true;
+        followStarted = false;
+        if (isPrecise(getFreshPosition())) refreshLocation();
+        else if (!gpsInitialPending) startGps(true);
+    });
+
+    function selectPoint(index) {
+        isAutoMode = false;
+        centerOnLocation = false;
+        currentIndex = index;
+        autoAudioPoint = null;
+        updateUI(true);
+        const point = POINTS[index];
+        if (STOP_AUDIO[point.num]) {
+            if (point !== playingPoint || stopAudio.ended || stopAudio.error) playAudioTrack(point, 0);
+            else if (stopAudio.paused) resumeAudio();
+        } else {
+            clearAudio();
+        }
+    }
+
+    function drawMapRoute() {
+        const routeLine = new ymaps.Polyline(ROUTE_COORDINATES, {}, {
+            strokeColor: "#2563eb",
+            strokeWidth: 5,
+            strokeOpacity: 0.85,
+            interactivityModel: "default#silent"
+        });
+        map.geoObjects.add(routeLine);
+
+        const dotLayout = ymaps.templateLayoutFactory.createClass(
+            '<div class="route-dot {{ properties.dotClass }}"></div>'
+        );
+        const dots = new ymaps.GeoObjectCollection();
+        const numberedMarkers = new ymaps.GeoObjectCollection();
+
+        POINTS.forEach(function (point, index) {
+            const coordinates = [point.lat, point.lng];
+            const dot = new ymaps.Placemark(coordinates, {
+                dotClass: point.isLandmark ? 'route-dot--landmark' : '',
+                hintContent: point.num + '. ' + point.name
+            }, {
+                iconLayout: dotLayout,
+                iconShape: { type: 'Circle', coordinates: [0, 0], radius: 8 },
+                hasBalloon: false
+            });
+            const marker = new ymaps.Placemark(coordinates, {
+                iconContent: point.num,
+                balloonContent: '<b>' + point.num + '. ' + point.name + '</b>',
+                hintContent: point.name
+            }, {
+                preset: point.isLandmark ? 'islands#orangeIcon' : 'islands#blueIcon'
+            });
+
+            const select = () => selectPoint(index);
+            dot.events.add('click', select);
+            marker.events.add('click', select);
+            dots.add(dot);
+            numberedMarkers.add(marker);
+        });
+
+        let visibleMarkers;
+        function showMarkers(zoom) {
+            const markers = zoom >= 14 ? numberedMarkers : dots;
+            if (visibleMarkers === markers) return;
+            if (visibleMarkers) map.geoObjects.remove(visibleMarkers);
+            map.geoObjects.add(markers);
+            visibleMarkers = markers;
+        }
+
+        showMarkers(map.getZoom());
+        map.events.add('boundschange', event => showMarkers(event.get('newZoom')));
+    }
+
+    function getFreshPosition() {
+        return gpsPosition && Date.now() - gpsPosition.timestamp <= MAX_POSITION_AGE ? gpsPosition : null;
+    }
+
+    function isPrecise(position) {
+        return position !== null && position.coords.accuracy <= PRECISE_ACCURACY;
+    }
+
+    function onGpsPosition(position, request) {
+        if (request !== gpsRequest) return;
+        const { latitude, longitude, accuracy } = position.coords;
+        if (!Number.isFinite(latitude) || Math.abs(latitude) > 90 ||
+            !Number.isFinite(longitude) || Math.abs(longitude) > 180 ||
+            !Number.isFinite(accuracy) || accuracy <= 0 ||
+            !Number.isFinite(position.timestamp) ||
+            Date.now() - position.timestamp > MAX_POSITION_AGE) return;
+
+        const previous = getFreshPosition();
+        if (previous && (position.timestamp < previous.timestamp ||
+            (isPrecise(previous) && !isPrecise(position)))) return;
+
+        gpsPosition = position;
+        gpsError = '';
+        refreshLocation();
+    }
+
+    function onGpsError(error, request) {
+        if (request !== gpsRequest) return;
+        if (error.code === 1) {
+            stopGps();
+            gpsPosition = null;
+            gpsBlocked = true;
+            gpsError = 'Разрешите местоположение для этого сайта. Инструкция — в настройках.';
+        } else if (error.code === 3) {
+            gpsError = 'Браузер не успел определить координаты. Поиск продолжается.';
+        } else {
+            gpsError = 'Браузер не получил координаты. Проверьте, включено ли местоположение на телефоне. Поиск продолжается.';
+        }
+        refreshLocation();
+    }
+
+    function checkGps() {
+        if (!appStarted || !locationEnabled || document.hidden || gpsBlocked) return;
+        const position = getFreshPosition();
+        if (!position && Date.now() - gpsStartedAt >= MAX_POSITION_AGE) {
+            startGps();
+            return;
+        }
+        if (!gpsInitialPending && !isPrecise(position) && Date.now() >= nextFallbackAt) requestApproximatePosition();
+        refreshLocation();
+    }
+
+    function refreshLocation() {
+        const position = getFreshPosition();
+        const precise = isPrecise(position);
+        const accuracy = position ? Math.ceil(position.coords.accuracy) : null;
+        const state = precise ? 'on' : gpsBlocked ? 'off' : 'searching';
+        const label = precise ? 'Геолокация активна' : position ? 'Низкая точность' : !locationEnabled ? 'Геолокация отключена' : gpsBlocked ? 'Нет доступа к геолокации' : 'Поиск геолокации';
+        const message = precise ? 'Точность около ' + accuracy + ' м.' : position
+            ? 'Точность около ' + accuracy + ' м. Для автовыбора остановки включите точное местоположение в разрешениях браузера и дождитесь сигнала.'
+            : gpsError || 'Определяем местоположение… Остановки можно выбирать вручную.';
+        gpsStatusBar.className = 'gps-status ' + state;
+        if (gpsLabel.textContent !== label) gpsLabel.textContent = label;
+        if (statusText.textContent !== message) statusText.textContent = message;
+        const icon = precise ? svgGpsOn : svgGpsOff;
+        if (gpsIcon.dataset.state !== state) {
+            gpsIcon.innerHTML = icon;
+            gpsIcon.dataset.state = state;
+        }
+
+        if (isAutoMode) {
+            if (precise) {
+                const { latitude, longitude } = position.coords;
+                currentIndex = findNearestPointIndex(latitude, longitude);
+                if (!document.hidden) updateAutomaticAudio(latitude, longitude);
+            }
+            updateUI(false);
+        }
+
+        if (!map) return;
+        if (!precise) {
+            if (userPlacemark) userPlacemark.options.set('visible', false);
+            return;
+        }
+
+        const coordinates = [position.coords.latitude, position.coords.longitude];
+        if (userPlacemark) {
+            userPlacemark.geometry.setCoordinates(coordinates);
+            userPlacemark.options.set('visible', true);
+        } else {
+            userPlacemark = new ymaps.Placemark(coordinates, { hintContent: 'Вы здесь' }, {
+                preset: 'islands#redDotIcon'
+            });
+            map.geoObjects.add(userPlacemark);
+        }
+        const coordsKey = coordinates.join(',');
+        if (centerOnLocation && isAutoMode && coordsKey !== followCoords) {
+            programmaticMove = true;
+            if (!followStarted) {
+                map.setCenter(coordinates, 16);
+                followStarted = true;
+            } else {
+                // Плавное слежение: центр обновляется, масштаб не трогаем.
+                map.setCenter(coordinates, undefined, { duration: 400 });
+            }
+            followCoords = coordsKey;
+        }
+    }
+
+    function findNearestPointIndex(lat, lng) {
+        let minDist = Infinity;
+        let nearestIdx = 0;
+        POINTS.forEach(function (p, idx) {
+            const d = getDistance(lat, lng, p.lat, p.lng);
+            if (d < minDist) { minDist = d; nearestIdx = idx; }
+        });
+        return nearestIdx;
+    }
+
+    function showAudioError(message) {
+        audioError.textContent = message;
+        audioError.hidden = false;
+    }
+
+    stopAudio.addEventListener('error', () => {
+        if (playingPoint && stopAudio.error) {
+            showAudioError('Не удалось загрузить запись. Проверьте соединение и выберите остановку ещё раз.');
+        }
+    });
+
+    stopAudio.addEventListener('playing', () => {
+        audioError.hidden = true;
+    });
+
+    stopAudio.addEventListener('ended', () => {
+        if (playingPoint && stopAudio.ended && playingTrackIndex + 1 < STOP_AUDIO[playingPoint.num].length) {
+            playAudioTrack(playingPoint, playingTrackIndex + 1);
+        }
+    });
+
+    function resumeAudio() {
+        const request = ++audioRequest;
+        audioError.hidden = true;
+        stopAudio.play().catch(error => {
+            if (request !== audioRequest || error.name === 'AbortError' || stopAudio.error) return;
+            showAudioError(error.name === 'NotAllowedError'
+                ? 'Браузер заблокировал автоматический запуск. Нажмите ▶ в плеере.'
+                : 'Не удалось запустить запись. Нажмите ▶ в плеере.');
+        });
+    }
+
+    function updateAudioTitle() {
+        if (!playingPoint) return;
+        const track = STOP_AUDIO[playingPoint.num][playingTrackIndex];
+        const title = track.label || playingPoint.name;
+        audioTitle.textContent = title;
+        audioTitle.hidden = playingPoint === POINTS[currentIndex] && title === playingPoint.name;
+    }
+
+    function playAudioTrack(point, trackIndex) {
+        playingPoint = point;
+        playingTrackIndex = trackIndex;
+        const track = STOP_AUDIO[point.num][trackIndex];
+        audioPlayer.hidden = false;
+        updateAudioTitle();
+        stopAudio.src = track.path.split('/').map(encodeURIComponent).join('/');
+        resumeAudio();
+    }
+
+    function clearAudio() {
+        if (!playingPoint) return;
+        audioRequest++;
+        playingPoint = null;
+        stopAudio.pause();
+        stopAudio.removeAttribute('src');
+        stopAudio.load();
+        audioPlayer.hidden = true;
+        audioError.hidden = true;
+    }
+
+    function updateAutomaticAudio(lat, lng) {
+        if (autoAudioPoint && getDistance(lat, lng, autoAudioPoint.lat, autoAudioPoint.lng) > AUDIO_RESET_RADIUS) {
+            autoAudioPoint = null;
+        }
+        const point = POINTS[currentIndex];
+        if (point === autoAudioPoint || !STOP_AUDIO[point.num] ||
+            getDistance(lat, lng, point.lat, point.lng) > AUDIO_START_RADIUS) return;
+
+        autoAudioPoint = point;
+        if (point !== playingPoint || stopAudio.ended) playAudioTrack(point, 0);
+    }
+
+    function updateUI(centerMap) {
+        if (POINTS.length === 0) return;
+        
+        const point = POINTS[currentIndex];
+        
+        const position = getFreshPosition();
+        const nearest = isAutoMode && isPrecise(position);
+        const prefix = point.isLandmark
+            ? nearest ? 'Ближайшая достопримечательность: ' : 'Выбрана достопримечательность: '
+            : nearest ? 'Ближайшая остановка к вам: ' : 'Выбрана остановка: ';
+        let distText = '';
+        
+        if (nearest) {
+            const dist = getDistance(position.coords.latitude, position.coords.longitude, point.lat, point.lng);
+            distText = ' (' + Math.round(dist) + ' м)';
+        }
+
+        if (point.isLandmark) {
+            currentPoiText.innerHTML = '<span class="poi-title landmark-title">' + prefix + '★ ' + point.num + ' — ' + point.name + distText + '</span>';
+        } else {
+            currentPoiText.innerHTML = '<span class="poi-title">' + prefix + point.num + '. ' + point.name + distText + '</span>';
+        }
+        
+        updateAudioTitle();
+        btnPrev.disabled = (currentIndex === 0);
+        btnNext.disabled = (currentIndex === POINTS.length - 1);
+        
+        if (centerMap && map) {
+            map.setCenter([point.lat, point.lng], 15);
+        }
+    }
+
+    btnNext.addEventListener('click', function () {
+        if (currentIndex < POINTS.length - 1) selectPoint(currentIndex + 1);
+    });
+
+    btnPrev.addEventListener('click', function () {
+        if (currentIndex > 0) selectPoint(currentIndex - 1);
+    });
+
+    function getDistance(lat1, lon1, lat2, lon2) {
+        const R = 6371000; const dLat = (lat2 - lat1) * Math.PI / 180; const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat/2) * Math.sin(dLat/2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon/2) * Math.sin(dLon/2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a)); return R * c;
+    }
+    // Run after all UI handlers and constants have been initialized.
+    if (!wasWithdrawn && acceptedAgreement && typeof acceptedAgreement.locationEnabled === 'boolean') {
+        startApp(acceptedAgreement.locationEnabled, false);
+    }
+</script>
+</body>
+</html>
