@@ -79,6 +79,10 @@
         #photo-popup img { max-width: 100%; max-height: 72%; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); background: var(--surface); }
         #photo-caption { color: white; font-weight: bold; text-align: center; margin-top: 12px; font-size: 16px; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
         #photo-hint { color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 6px; text-align: center; }
+        #photo-nav { display: flex; align-items: center; gap: 12px; margin-top: 10px; color: white; }
+        #photo-nav[hidden] { display: none; }
+        #photo-nav button { border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; color: var(--text); background: var(--surface); }
+        #photo-nav button:disabled { opacity: 0.45; cursor: default; }
 
         .gps-status { position: absolute; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); display: flex; width: max-content; max-width: calc(100% - 116px); box-sizing: border-box; align-items: center; gap: 8px; padding: 8px 16px; border-radius: 20px; font-weight: bold; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.3); z-index: 1500; transition: all 0.3s ease; }
         .gps-status.on { background: #28a745; color: white; }
@@ -209,7 +213,12 @@
     <div id="photo-popup" hidden>
         <img id="photo-img" alt="">
         <div id="photo-caption"></div>
-        <div id="photo-hint">Нажмите, чтобы закрыть</div>
+        <div id="photo-nav" hidden>
+            <button type="button" id="photo-prev" aria-label="Предыдущее фото">◀</button>
+            <span id="photo-count" aria-live="polite"></span>
+            <button type="button" id="photo-next" aria-label="Следующее фото">▶</button>
+        </div>
+        <div id="photo-hint">Нажмите вне кнопок, чтобы закрыть</div>
     </div>
 </div>
 
@@ -243,7 +252,7 @@
         <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
-    <p class="version-tag">Версия V34 · 03.12.2026</p>
+    <p class="version-tag">Версия V35 · 17.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -593,9 +602,147 @@
     const FALLBACK_DELAY = 8000;
     const RETRY_INTERVAL = 30000;
 
-    // Фото: папка pic, имя файла совпадает с номером точки (pic/8.5.jpg и т.д.).
+    // Фото: явная привязка файлов и подписей к точкам маршрута.
     const PHOTO_FOLDER = 'pic';
-    const PHOTO_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'];
+    const POINT_PHOTOS = {
+        "1": [
+            {
+                "file": "01 Проспект Ветеранов — памятник Виктору Цою.jpg",
+                "title": "Памятник Виктору Цою"
+            }
+        ],
+        "2": [
+            {
+                "file": "02 Солдата Корзуна — усадьба Александрино.jpg",
+                "title": "Усадьба Александрино"
+            }
+        ],
+        "3": [
+            {
+                "file": "03 Маршала Жукова — храм святой Нины.jpg",
+                "title": "Храм святой равноапостольной Нины"
+            }
+        ],
+        "4": [
+            {
+                "file": "04 Авангардная — дом-стакан.jpg",
+                "title": "Дом-стакан на Авангардной улице"
+            }
+        ],
+        "5": [
+            {
+                "file": "05 Пограничника Гарькавого — храм.jpg",
+                "title": "Храм (название уточняется)"
+            }
+        ],
+        "7": [
+            {
+                "file": "07 Рогачёвский переулок — Новознаменка.jpg",
+                "title": "Главный дом дачи Воронцова «Новознаменка»"
+            }
+        ],
+        "8": [
+            {
+                "file": "08 Проспект Будённого — Сергиева пустынь.jpg",
+                "title": "Свято-Троицкая Сергиева Приморская пустынь"
+            }
+        ],
+        "9": [
+            {
+                "file": "09 Фронтовая — Орловский парк.jpg",
+                "title": "Готические ворота и дом привратника Орловского парка"
+            },
+            {
+                "file": "09 Фронтовая — дворец Петра I.jpg",
+                "title": "Путевой дворец Петра I в Стрельне"
+            }
+        ],
+        "11": [
+            {
+                "file": "11 Крылова — Михайловская дача.jpg",
+                "title": "Михайловская дача (предварительное определение)"
+            }
+        ],
+        "12": [
+            {
+                "file": "12 Николаевская больница.jpg",
+                "title": "Николаевская больница"
+            }
+        ],
+        "13": [
+            {
+                "file": "13 Разводная — часовой завод Ракета.jpg",
+                "title": "Петродворцовый часовой завод «Ракета»"
+            }
+        ],
+        "14": [
+            {
+                "file": "14 Фабричная — мемориал.jpg",
+                "title": "Мемориальная композиция (название уточняется)"
+            }
+        ],
+        "15": [
+            {
+                "file": "15 Посёлок Просвещения — Сергиевка.jpg",
+                "title": "Каменная скульптура «Голова» в парке Сергиевка"
+            }
+        ],
+        "17": [
+            {
+                "file": "17 Мост-виадук.jpg",
+                "title": "Мост-виадук"
+            }
+        ],
+        "20": [
+            {
+                "file": "20 Ораниенбаумский проспект — ПМГРЭ.jpg",
+                "title": "Полярная морская геологоразведочная экспедиция"
+            }
+        ],
+        "22": [
+            {
+                "file": "22 Швейцарская — здание школы.jpg",
+                "title": "Здание школы (номер уточняется)"
+            }
+        ],
+        "24": [
+            {
+                "file": "24 Александровская — фонтан Ораниенбаум.jpg",
+                "title": "Фонтан «Ораниенбаум»"
+            }
+        ],
+        "26": [
+            {
+                "file": "26 Ломоносовская больница — деревянный храм.jpg",
+                "title": "Деревянный храм (название уточняется)"
+            }
+        ],
+        "27": [
+            {
+                "file": "27 Рынок — собор Архангела Михаила.jpg",
+                "title": "Собор Архангела Михаила"
+            }
+        ],
+        "28": [
+            {
+                "file": "28 Ломоносов — вокзал Ораниенбаум I.jpg",
+                "title": "Вокзал станции Ораниенбаум I"
+            }
+        ],
+        "8.5": [
+            {
+                "file": "08.5 Константиновский дворец.jpg",
+                "title": "Константиновский дворец"
+            }
+        ],
+        "12.5": [
+            {
+                "file": "12.5 Фонтаны — Нептун.jpg",
+                "title": "Фонтан «Нептун», Верхний сад Петергофа"
+            }
+        ]
+    };
+    function photoUrl(photo) { return PHOTO_FOLDER + '/' + encodeURIComponent(photo.file); }
     const PHOTO_START_RADIUS = 100;
     const PHOTO_RESET_RADIUS = 150;
     const PHOTO_DISPLAY_MS = 8000;
@@ -619,6 +766,9 @@
     let followCoords = null;
     let photoShownPoint = null;
     let photoTimer = null;
+    let photoSession = 0;
+    let photoPoint = null;
+    let photoIndex = 0;
 
     let map;
     let userPlacemark = null;
@@ -638,6 +788,10 @@
     const photoPopup = document.getElementById('photo-popup');
     const photoImg = document.getElementById('photo-img');
     const photoCaption = document.getElementById('photo-caption');
+    const photoNav = document.getElementById('photo-nav');
+    const photoPrev = document.getElementById('photo-prev');
+    const photoNext = document.getElementById('photo-next');
+    const photoCount = document.getElementById('photo-count');
     let autoAudioPoint = null;
     let playingPoint = null;
     let playingTrackIndex = 0;
@@ -836,8 +990,9 @@
     const btnPhoto = document.getElementById('btn-photo');
     btnPhoto.addEventListener('click', function () {
         const point = POINTS[currentIndex];
+        if (!POINT_PHOTOS[point.num]) return;
         photoShownPoint = point;
-        showPhotoPopup(point);
+        showPhotoPopup(point, false);
     });
 
     function selectPoint(index) {
@@ -884,10 +1039,19 @@
                 balloonContent: '<b>' + point.num + '. ' + point.name + '</b>',
                 hintContent: point.name
             }, {
-                preset: 'islands#blueIcon'
+                preset: 'islands#blueIcon',
+                hasBalloon: !POINT_PHOTOS[point.num]
             });
 
-            const select = () => selectPoint(index);
+            const select = () => {
+                selectPoint(index);
+                if (POINT_PHOTOS[point.num]) {
+                    photoShownPoint = point;
+                    showPhotoPopup(point, false);
+                } else {
+                    hidePhotoPopup();
+                }
+            };
             dot.events.add('click', select);
             marker.events.add('click', select);
             dots.add(dot);
@@ -1107,41 +1271,69 @@
         if (photoShownPoint && getDistance(lat, lng, photoShownPoint.lat, photoShownPoint.lng) > PHOTO_RESET_RADIUS) {
             photoShownPoint = null;
         }
-        if (point === photoShownPoint || getDistance(lat, lng, point.lat, point.lng) > PHOTO_START_RADIUS) return;
+        if (!POINT_PHOTOS[point.num] || point === photoShownPoint ||
+            getDistance(lat, lng, point.lat, point.lng) > PHOTO_START_RADIUS) return;
 
         photoShownPoint = point;
-        showPhotoPopup(point);
+        showPhotoPopup(point, true);
     }
 
-    function showPhotoPopup(point) {
+    function showPhotoPopup(point, automatic = false) {
         hidePhotoPopup();
-        photoCaption.textContent = point.num + '. ' + point.name;
-        photoPopup.hidden = false;
+        if (!POINT_PHOTOS[point.num]) return;
+        photoPoint = point;
+        photoIndex = 0;
+        renderPhoto(automatic);
+    }
 
-        let extIndex = 0;
-        const tryLoad = () => {
-            if (extIndex >= PHOTO_EXTENSIONS.length) {
-                // Фото для этой точки не найдено — просто закрываем окно.
-                hidePhotoPopup();
-                return;
-            }
-            photoImg.onerror = () => { extIndex++; tryLoad(); };
-            photoImg.onload = () => {
-                if (photoTimer) clearTimeout(photoTimer);
-                photoTimer = setTimeout(hidePhotoPopup, PHOTO_DISPLAY_MS);
-            };
-            photoImg.src = PHOTO_FOLDER + '/' + encodeURIComponent(point.num) + '.' + PHOTO_EXTENSIONS[extIndex];
+    function renderPhoto(automatic = false) {
+        if (!photoPoint) return;
+        const photos = POINT_PHOTOS[photoPoint.num];
+        const photo = photos[photoIndex];
+        const session = ++photoSession;
+        if (photoTimer) { clearTimeout(photoTimer); photoTimer = null; }
+        photoImg.style.visibility = 'hidden';
+        photoImg.onload = () => {
+            if (session !== photoSession) return;
+            photoImg.style.visibility = 'visible';
+            if (automatic) photoTimer = setTimeout(hidePhotoPopup, PHOTO_DISPLAY_MS);
         };
-        tryLoad();
+        photoImg.onerror = () => {
+            if (session !== photoSession) return;
+            photoCaption.textContent = photo.title + ' — не удалось загрузить фото';
+            if (automatic) photoTimer = setTimeout(hidePhotoPopup, PHOTO_DISPLAY_MS);
+        };
+        photoCaption.textContent = photo.title + ' · ' + photoPoint.num + '. ' + photoPoint.name;
+        photoImg.alt = photo.title;
+        photoNav.hidden = photos.length < 2;
+        photoCount.textContent = (photoIndex + 1) + ' / ' + photos.length;
+        photoPrev.disabled = photoIndex === 0;
+        photoNext.disabled = photoIndex === photos.length - 1;
+        photoPopup.hidden = false;
+        photoImg.src = photoUrl(photo);
     }
 
     function hidePhotoPopup() {
+        ++photoSession;
         if (photoTimer) { clearTimeout(photoTimer); photoTimer = null; }
         photoPopup.hidden = true;
+        photoImg.onload = null;
+        photoImg.onerror = null;
         photoImg.removeAttribute('src');
+        photoPoint = null;
     }
 
+    photoNav.addEventListener('click', event => event.stopPropagation());
+    photoPrev.addEventListener('click', () => {
+        if (photoPoint && photoIndex > 0) { photoIndex--; renderPhoto(false); }
+    });
+    photoNext.addEventListener('click', () => {
+        if (photoPoint && photoIndex + 1 < POINT_PHOTOS[photoPoint.num].length) { photoIndex++; renderPhoto(false); }
+    });
     photoPopup.addEventListener('click', hidePhotoPopup);
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && !photoPopup.hidden) hidePhotoPopup();
+    });
 
     function updateUI(centerMap) {
         if (POINTS.length === 0) return;
@@ -1167,6 +1359,8 @@
         updateAudioTitle();
         btnPrev.disabled = (currentIndex === 0);
         btnNext.disabled = (currentIndex === POINTS.length - 1);
+        btnPhoto.disabled = !POINT_PHOTOS[point.num];
+        btnPhoto.title = btnPhoto.disabled ? 'Для этой точки нет фотографии' : 'Фото точки';
         
         if (centerMap && map) {
             map.setCenter([point.lat, point.lng], 15);
