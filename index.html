@@ -256,7 +256,7 @@
         <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
-    <p class="version-tag">Версия V36 · 17.12.2026</p>
+    <p class="version-tag">Версия V37 · 17.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -353,7 +353,7 @@
         { num: "9", name: "Фронтовая улица", lat: 59.852910, lng: 30.036047 },
         { num: "10", name: "Кропоткинская улица", lat: 59.854896, lng: 30.020567 },
         { num: "11", name: "Улица Крылова", lat: 59.858147, lng: 30.004907 },
-        { num: "11.1", name: "Летний дворец и Шуваловка", lat: 59.865215, lng: 29.893040 },
+        { num: "11.1", name: "Летний дворец и Шуваловка", lat: 59.866953, lng: 29.978904, isLandmark: true },
         { num: "11.2", name: "Часовня Иосифа Песнописца", lat: 59.872401, lng: 29.962066 },
         { num: "11.3", name: "Парк Александрия", lat: 59.874746, lng: 29.946009 },
         { num: "12", name: "Константиновская улица – Николаевская больница", lat: 59.878519, lng: 29.920103 },
@@ -568,14 +568,15 @@
         "1": [{ path: "fedor_andrey/new/01 Проспект Ветеранов.mp3" }],
         "2": [{ path: "fedor_andrey/new/02 Корзуна.mp3" }],
         "3": [{ path: "fedor_andrey/new/03 Жукова.mp3" }],
-        "4": [{ path: "fedor_andrey/new/вв" }],
+        "4": [{ path: "fedor_andrey/new/04 Авангардная.mp3" }],
+        "6": [{ path: "fedor_andrey/new/06 Ул. Пионерстроя 2.mp3" }],
         "8": [{ path: "fedor_andrey/new/08 начало о проекте, проспект Буденного_1.mp3" }],
         "8.5": [{ path: "fedor_andrey/new/08.5 продолжение Константиновский дворец)_1.mp3" }],
         "9": [{ path: "fedor_andrey/new/09 Фронтовая улица_1.mp3" }],
-        "11": [{ path: "fedor_andrey/new/11 остановка от ул. Крылова до Николаевской больницы_2_1.mp3", label: "От улицы Крылова до Николаевской больницы" }],
-        "11.1": [{ path: "fedor_andrey/11.1 Летний дворец и Шуваловка.mp3" }],
-        "11.2": [{ path: "fedor_andrey/11.2 Часовня Иосифа Песнописца.mp3" }],
-        "11.3": [{ path: "fedor_andrey/11.3 Парк Александрия.mp3" }],
+        "11": [{ path: "fedor_andrey/new/11 усадьба михаловка.mp3", label: "Усадьба Михайловка" }],
+        "11.1": [{ path: "fedor_andrey/new/11.1 ресторанный и развлекательный комплексы.mp3" }],
+        "11.2": [{ path: "fedor_andrey/new/11.2 чясовня святого Иосифа.mp3" }],
+        "11.3": [{ path: "fedor_andrey/new/11.3 парк Александрия - Николаевской больницы_2_1.mp3" }],
         "12": [{ path: "fedor_andrey/new/12 Николаевская больница_1.mp3" }],
         "12.5": [{ path: "fedor_andrey/new/12.5 о Фонтанах (до Разводной улицы)_1.mp3" }],
         "13": [{ path: "fedor_andrey/new/13 остановка О часовом заводе Ракета (от Разводной до Фабричной)_1.mp3" }],
@@ -584,7 +585,6 @@
         "16": [{ path: "fedor_andrey/new/16 остановка Мордвиновка (1)_1.mp3" }],
         "16.5": [{ path: "fedor_andrey/new/16.5 Новогорская улица_1.mp3" }],
         "17": [{ path: "fedor_andrey/new/17 мост виадук.mp3" }],
-        "18": [{ path: "fedor_andrey/new/18 остановка Ул. Связи_1.mp3" }],
         "19": [{ path: "fedor_andrey/new/19 остановка ул. Федюнинского_1.mp3" }],
         "20": [{ path: "fedor_andrey/new/20 остановка Ораниенбаумский проспект_1.mp3" }],
         "21": [{ path: "fedor_andrey/new/21 ост ул Федюнинского-ул Победы_1.mp3" }],
@@ -798,6 +798,7 @@
     const photoNext = document.getElementById('photo-next');
     const photoCount = document.getElementById('photo-count');
     let autoAudioPoint = null;
+    const pendingAudioPoints = [];
     let playingPoint = null;
     let playingTrackIndex = 0;
     let audioRequest = 0;
@@ -905,9 +906,9 @@
     document.getElementById('review-agreement').addEventListener('click',()=>showWelcomeStep('terms-step'));
     document.getElementById('start-with-location').addEventListener('click',()=>startApp(true));
     document.getElementById('start-without-location').addEventListener('click',()=>startApp(false));
-    document.getElementById('withdraw-agreement').addEventListener('click',()=>{appStarted=false;locationEnabled=false;if(gpsTimer!==null)clearInterval(gpsTimer);gpsTimer=null;stopGps();gpsPosition=null;audioRequest++;playingPoint=null;stopAudio.pause();stopAudio.removeAttribute('src');stopAudio.load();removeAcceptance();location.reload();});
+    document.getElementById('withdraw-agreement').addEventListener('click',()=>{pendingAudioPoints.length=0;appStarted=false;locationEnabled=false;if(gpsTimer!==null)clearInterval(gpsTimer);gpsTimer=null;stopGps();gpsPosition=null;audioRequest++;playingPoint=null;stopAudio.pause();stopAudio.removeAttribute('src');stopAudio.load();removeAcceptance();location.reload();});
     function enableLocation(){if(!appStarted||!acceptedAgreement)return;if(!locationEnabled&&!window.confirm('Разрешить аудиогиду определять ваше местоположение для выбора остановок и отображения позиции на Яндекс Картах?'))return;locationEnabled=true;saveLocationChoice(true);isAutoMode=true;centerOnLocation=true;followStarted=false;syncAgreement();startGps(true);}
-    function disableLocation(){locationEnabled=false;saveLocationChoice(false);stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}
+    function disableLocation(){pendingAudioPoints.length=0;locationEnabled=false;saveLocationChoice(false);stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}
     locationToggle.addEventListener('click',()=>locationEnabled?disableLocation():enableLocation());
     function startApp(useLocation, userInitiated = true){
         if(appStarted||!acceptedAgreement)return;
@@ -1007,6 +1008,7 @@
         isAutoMode = false;
         centerOnLocation = false;
         currentIndex = index;
+        pendingAudioPoints.length = 0;
         autoAudioPoint = null;
         updateUI(true);
         const point = POINTS[index];
@@ -1212,8 +1214,11 @@
     });
 
     stopAudio.addEventListener('ended', () => {
-        if (playingPoint && stopAudio.ended && playingTrackIndex + 1 < STOP_AUDIO[playingPoint.num].length) {
+        if (!playingPoint || !stopAudio.ended) return;
+        if (playingTrackIndex + 1 < STOP_AUDIO[playingPoint.num].length) {
             playAudioTrack(playingPoint, playingTrackIndex + 1);
+        } else if (appStarted && locationEnabled && isAutoMode && pendingAudioPoints.length) {
+            playAudioTrack(pendingAudioPoints.shift(), 0);
         }
     });
 
@@ -1266,7 +1271,14 @@
             getDistance(lat, lng, point.lat, point.lng) > AUDIO_START_RADIUS) return;
 
         autoAudioPoint = point;
-        if (point !== playingPoint || stopAudio.ended) playAudioTrack(point, 0);
+        // Keep the current story intact. Arrivals are queued once, in encounter order.
+        if (point === playingPoint || pendingAudioPoints.includes(point)) return;
+        if (playingPoint && !stopAudio.ended && !stopAudio.error) {
+            pendingAudioPoints.push(point);
+            return;
+        }
+        pendingAudioPoints.push(point);
+        playAudioTrack(pendingAudioPoints.shift(), 0);
     }
 
     function updatePhotoPopup(lat, lng) {
