@@ -245,6 +245,7 @@
 
     function loadMap() {
         if (!appStarted || !mapConsent || map || mapsLoading) return;
+        if (!navigator.onLine) { document.getElementById("map-message").hidden = false; return; }
         mapsLoading = true;
         const mapsScript = document.createElement('script');
         mapsScript.async = true;
@@ -302,6 +303,7 @@
         else startGps();
     });
     window.addEventListener('online', () => {
+        if (appStarted && mapConsent && !map) loadMap();
         if (appStarted && locationEnabled && !document.hidden && !gpsBlocked && !gpsInitialPending && !isPrecise(getFreshPosition())) startGps();
     });
     window.addEventListener('pagehide', stopGps);
@@ -734,6 +736,7 @@
         }
         
         updateAudioTitle();
+        document.getElementById('transcript-text').textContent = point.transcript || 'Проверенный текст пока не добавлен.';
         stopSelect.value = point.num;
         stopPlay.disabled = !STOP_AUDIO[point.num];
         document.getElementById('stop-no-audio').hidden = !!STOP_AUDIO[point.num];

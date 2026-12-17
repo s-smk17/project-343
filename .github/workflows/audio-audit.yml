@@ -5,6 +5,7 @@ on:
     branches: [main]
     paths:
       - index.html
+      - js/stops.js
       - 'fedor_andrey/**'
       - scripts/audit_audio.py
       - .github/workflows/audio-audit.yml

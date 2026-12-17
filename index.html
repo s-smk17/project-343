@@ -4,6 +4,10 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Аудиогид 343Э</title>
+    <meta name="theme-color" content="#075bc6">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./icons/icon-192.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="referrer" content="strict-origin-when-cross-origin">
     
     <!-- ВСТАВЬТЕ СВОЙ API-КЛЮЧ ЯНДЕКСА -->
@@ -77,6 +81,8 @@
         
         <div class="stop-picker"><label for="stop-select">Остановки и достопримечательности</label><select id="stop-select"></select><button id="stop-play" type="button" class="action-btn">Слушать</button></div>
         <p id="stop-no-audio" class="info" hidden>Для этой точки пока нет записи.</p>
+        <details id="transcript-panel"><summary>Текст рассказа</summary><p id="transcript-text">Проверенный текст пока не добавлен.</p></details>
+        <div id="offline-banner" class="info" role="status" hidden>Нет интернета. Доступны список остановок и сохранённый интерфейс; карта и несохранённые записи требуют связи.</div>
         <div class="info" id="status-text" role="status">Поиск геолокации…</div>
         <div class="info">
             <span id="current-poi" class="poi-title">Текущая: —</span>
@@ -136,7 +142,8 @@
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
     <section class="agreement-settings"><h3>Яндекс Карты</h3><button id="map-settings-toggle" class="welcome-secondary" type="button">Включить карту</button><p><a href="./privacy.html" target="_blank" rel="noopener">Уведомление о конфиденциальности</a></p></section>
-    <p class="version-tag">Версия V40 · 17.12.2026</p>
+    <section class="agreement-settings"><h3>Установка и автономная работа</h3><button id="pwa-install" class="welcome-secondary" type="button" hidden>Установить аудиогид</button><p id="pwa-hint">Установить можно через меню браузера или «Поделиться → На экран Домой» в Safari.</p><p id="offline-status" role="status">Проверяем доступность автономного интерфейса…</p><p>Офлайн-карта не предоставляется. Загрузка фото и аудио для офлайн-прослушивания откроется после проверки прав.</p></section>
+    <p class="version-tag">Версия V41 · 17.12.2026</p>
 </dialog>
 
 <dialog id="map-consent" aria-labelledby="map-consent-title"><h2 id="map-consent-title">Использование Яндекс Карт</h2><p>Для загрузки карты Яндекс может собирать, передавать на свои серверы и хранить IP-адрес, идентификатор устройства и, если включена геолокация, сведения о местоположении. <a href="https://yandex.ru/legal/maps_api/ru/" target="_blank" rel="noopener">Условия API</a> · <a href="https://yandex.ru/legal/confidential/ru/" target="_blank" rel="noopener">Политика Яндекса</a>.</p><p>Карта необязательна. Согласие можно отозвать в настройках; без карты остаются остановки и аудио.</p><button id="map-accept" class="welcome-primary" type="button">Согласен на передачу и обработку данных Яндексом</button><form method="dialog"><button class="welcome-secondary" type="submit">Продолжить без карты</button></form></dialog>
@@ -203,5 +210,6 @@
 <script src="./js/stops.js"></script>
 <script src="./js/route.js"></script>
 <script src="./js/app.js"></script>
+<script src="./js/pwa.js"></script>
 </body>
 </html>
