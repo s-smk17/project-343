@@ -8,6 +8,7 @@ on:
       - js/stops.js
       - 'fedor_andrey/**'
       - scripts/audit_audio.py
+      - scripts/prepare_media.py
       - .github/workflows/audio-audit.yml
   workflow_dispatch:
 
@@ -30,3 +31,5 @@ jobs:
           fi
       - name: Validate and decode audio
         run: python3 scripts/audit_audio.py
+      - name: Measure non-destructive media optimization
+        run: python3 scripts/prepare_media.py --check-only

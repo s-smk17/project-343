@@ -21,10 +21,16 @@ for rel in assets:
         # No additional lossy audio encoding.
         args += ["-map", "0:a:0", "-c:a", "copy"]
     else:
-        args += ["-frames:v", "1", "-vf", "scale=1600:1600:force_original_aspect_ratio=decrease:force_divisible_by=2", "-q:v", "3"]
+        args += ["-frames:v", "1", "-vf", "scale=w='min(1600,iw)':h='min(1600,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2", "-q:v", "3"]
     result = subprocess.run(args + [str(dst)], capture_output=True, timeout=120)
     if result.returncode or not dst.exists() or dst.stat().st_size >= src.stat().st_size:
         shutil.copy2(src, dst)
+    # Accept a remux only when the decoded audio is byte-identical.
+    if src.suffix.lower() == ".mp3" and dst.stat().st_size < src.stat().st_size:
+        def pcm_hash(path):
+            return subprocess.run(["ffmpeg","-nostdin","-v","error","-i",str(path),"-map","0:a:0","-c:a","pcm_s16le","-f","hash","-hash","sha256","-"], capture_output=True, check=True, timeout=180).stdout
+        if pcm_hash(src) != pcm_hash(dst):
+            shutil.copy2(src, dst)
     rows.append((rel,src.stat().st_size,dst.stat().st_size))
 with (out / "report.csv").open("w",encoding="utf-8",newline="") as file:
     writer=csv.writer(file)
@@ -33,3 +39,5 @@ with (out / "report.csv").open("w",encoding="utf-8",newline="") as file:
 print("Local candidates:",out)
 print("Original:",sum(r[1] for r in rows),"Candidate:",sum(r[2] for r in rows))
 print("Review quality and permissions before manually applying candidates.")
+if "--check-only" in __import__("sys").argv:
+    shutil.rmtree(out)
