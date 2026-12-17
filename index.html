@@ -76,6 +76,10 @@
 
         #photo-popup { position: fixed; inset: 0; z-index: 8000; display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,0.78); padding: 16px; box-sizing: border-box; }
         #photo-popup[hidden] { display: none; }
+        #photo-popup.automatic { inset: max(66px, calc(env(safe-area-inset-top) + 56px)) 12px auto; max-width: 420px; margin: 0 auto; padding: 10px; border-radius: 12px; background: var(--surface); box-shadow: 0 4px 20px rgba(0,0,0,0.28); pointer-events: none; }
+        #photo-popup.automatic img { max-height: min(36vh, 260px); max-width: 100%; object-fit: contain; box-shadow: none; }
+        #photo-popup.automatic #photo-caption { color: var(--text); text-shadow: none; font-size: 13px; margin-top: 6px; }
+        #photo-popup.automatic #photo-hint { display: none; }
         #photo-popup img { max-width: 100%; max-height: 72%; border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,0.5); background: var(--surface); }
         #photo-caption { color: white; font-weight: bold; text-align: center; margin-top: 12px; font-size: 16px; text-shadow: 0 1px 3px rgba(0,0,0,0.6); }
         #photo-hint { color: rgba(255,255,255,0.75); font-size: 13px; margin-top: 6px; text-align: center; }
@@ -252,7 +256,7 @@
         <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
-    <p class="version-tag">Версия V35 · 17.12.2026</p>
+    <p class="version-tag">Версия V36 · 17.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -631,8 +635,8 @@
         ],
         "5": [
             {
-                "file": "05 Пограничника Гарькавого — храм.jpg",
-                "title": "Храм (название уточняется)"
+                "file": "05 Пограничника Гарькавого — православный храм.jpg",
+                "title": "Православный храм"
             }
         ],
         "7": [
@@ -659,8 +663,8 @@
         ],
         "11": [
             {
-                "file": "11 Крылова — Михайловская дача.jpg",
-                "title": "Михайловская дача (предварительное определение)"
+                "file": "11 Крылова — дворец Михаила Николаевича.jpg",
+                "title": "Дворец великого князя Михаила Николаевича (Михайловская дача)"
             }
         ],
         "12": [
@@ -677,8 +681,8 @@
         ],
         "14": [
             {
-                "file": "14 Фабричная — мемориал.jpg",
-                "title": "Мемориальная композиция (название уточняется)"
+                "file": "14 Фабричная — военный мемориал.jpg",
+                "title": "Военный мемориал"
             }
         ],
         "15": [
@@ -702,7 +706,7 @@
         "22": [
             {
                 "file": "22 Швейцарская — здание школы.jpg",
-                "title": "Здание школы (номер уточняется)"
+                "title": "Здание школы в Ломоносове"
             }
         ],
         "24": [
@@ -713,8 +717,8 @@
         ],
         "26": [
             {
-                "file": "26 Ломоносовская больница — деревянный храм.jpg",
-                "title": "Деревянный храм (название уточняется)"
+                "file": "26 Ломоносовская больница — храм Спиридона Тримифунтского.jpg",
+                "title": "Храм святителя Спиридона Тримифунтского"
             }
         ],
         "27": [
@@ -745,7 +749,7 @@
     function photoUrl(photo) { return PHOTO_FOLDER + '/' + encodeURIComponent(photo.file); }
     const PHOTO_START_RADIUS = 100;
     const PHOTO_RESET_RADIUS = 150;
-    const PHOTO_DISPLAY_MS = 8000;
+    const PHOTO_DISPLAY_MS = 5000;
 
     let currentIndex = 0;
     let isAutoMode = true;
@@ -768,6 +772,7 @@
     let photoTimer = null;
     let photoSession = 0;
     let photoPoint = null;
+    let photoAutomatic = false;
     let photoIndex = 0;
 
     let map;
@@ -967,7 +972,10 @@
     document.addEventListener('visibilitychange', function () {
         // Android can briefly hide the page while showing its permission prompt.
         if (!appStarted || !locationEnabled || gpsInitialPending) return;
-        if (document.hidden) stopGps();
+        if (document.hidden) {
+            stopGps();
+            if (photoAutomatic) hidePhotoPopup();
+        }
         else startGps();
     });
     window.addEventListener('online', () => {
@@ -1044,13 +1052,8 @@
             });
 
             const select = () => {
+                hidePhotoPopup();
                 selectPoint(index);
-                if (POINT_PHOTOS[point.num]) {
-                    photoShownPoint = point;
-                    showPhotoPopup(point, false);
-                } else {
-                    hidePhotoPopup();
-                }
             };
             dot.events.add('click', select);
             marker.events.add('click', select);
@@ -1267,6 +1270,7 @@
     }
 
     function updatePhotoPopup(lat, lng) {
+        if (document.hidden) return;
         const point = POINTS[currentIndex];
         if (photoShownPoint && getDistance(lat, lng, photoShownPoint.lat, photoShownPoint.lng) > PHOTO_RESET_RADIUS) {
             photoShownPoint = null;
@@ -1274,13 +1278,16 @@
         if (!POINT_PHOTOS[point.num] || point === photoShownPoint ||
             getDistance(lat, lng, point.lat, point.lng) > PHOTO_START_RADIUS) return;
 
+        if (photoPoint && !photoAutomatic) return;
         photoShownPoint = point;
         showPhotoPopup(point, true);
     }
 
     function showPhotoPopup(point, automatic = false) {
         hidePhotoPopup();
-        if (!POINT_PHOTOS[point.num]) return;
+        if (!POINT_PHOTOS[point.num] || (automatic && document.hidden)) return;
+        photoAutomatic = automatic;
+        photoPopup.classList.toggle('automatic', automatic);
         photoPoint = point;
         photoIndex = 0;
         renderPhoto(automatic);
@@ -1295,21 +1302,23 @@
         photoImg.style.visibility = 'hidden';
         photoImg.onload = () => {
             if (session !== photoSession) return;
+            if (automatic && document.hidden) { hidePhotoPopup(); return; }
             photoImg.style.visibility = 'visible';
+            photoPopup.hidden = false;
             if (automatic) photoTimer = setTimeout(hidePhotoPopup, PHOTO_DISPLAY_MS);
         };
         photoImg.onerror = () => {
             if (session !== photoSession) return;
             photoCaption.textContent = photo.title + ' — не удалось загрузить фото';
-            if (automatic) photoTimer = setTimeout(hidePhotoPopup, PHOTO_DISPLAY_MS);
+            if (automatic) hidePhotoPopup();
         };
         photoCaption.textContent = photo.title + ' · ' + photoPoint.num + '. ' + photoPoint.name;
         photoImg.alt = photo.title;
-        photoNav.hidden = photos.length < 2;
+        photoNav.hidden = automatic || photos.length < 2;
         photoCount.textContent = (photoIndex + 1) + ' / ' + photos.length;
         photoPrev.disabled = photoIndex === 0;
         photoNext.disabled = photoIndex === photos.length - 1;
-        photoPopup.hidden = false;
+        photoPopup.hidden = automatic;
         photoImg.src = photoUrl(photo);
     }
 
@@ -1321,6 +1330,8 @@
         photoImg.onerror = null;
         photoImg.removeAttribute('src');
         photoPoint = null;
+        photoAutomatic = false;
+        photoPopup.classList.remove('automatic');
     }
 
     photoNav.addEventListener('click', event => event.stopPropagation());
