@@ -1,0 +1,31 @@
+name: Audio integrity audit
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - 'fedor_andrey/**'
+      - scripts/audit_audio.py
+      - .github/workflows/audio-audit.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install FFmpeg if needed
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+      - name: Validate and decode audio
+        run: python3 scripts/audit_audio.py
