@@ -211,6 +211,10 @@
             <div class="info" id="audio-title" hidden></div>
             <audio id="stop-audio" controls preload="none" aria-labelledby="audio-title"></audio>
             <div class="info" id="audio-error" role="status" hidden></div>
+            <div class="controls" id="audio-recovery" hidden>
+                <button type="button" class="action-btn" id="audio-retry">Повторить загрузку</button>
+                <button type="button" class="action-btn" id="audio-skip" hidden>Следующая запись</button>
+            </div>
         </div>
     </div>
 
@@ -256,7 +260,7 @@
         <p id="location-settings-status" role="status"></p><button id="location-settings-toggle" class="welcome-secondary" type="button">Включить геолокацию</button>
         <p>Аудиогид завершит сеанс, остановит GPS и аудио. Разрешение браузера на геолокацию можно отдельно отключить в настройках сайта.</p>
     </section>
-    <p class="version-tag">Версия V37 · 17.12.2026</p>
+    <p class="version-tag">Версия V38 · 17.12.2026</p>
 </dialog>
 
 <dialog id="legal-notices" aria-labelledby="legal-title">
@@ -790,6 +794,8 @@
     const audioTitle = document.getElementById('audio-title');
     const stopAudio = document.getElementById('stop-audio');
     const audioError = document.getElementById('audio-error');
+    const audioRecovery = document.getElementById('audio-recovery');
+    const audioSkip = document.getElementById('audio-skip');
     const photoPopup = document.getElementById('photo-popup');
     const photoImg = document.getElementById('photo-img');
     const photoCaption = document.getElementById('photo-caption');
@@ -799,6 +805,7 @@
     const photoCount = document.getElementById('photo-count');
     let autoAudioPoint = null;
     const pendingAudioPoints = [];
+    const automaticVisited = new Set();
     let playingPoint = null;
     let playingTrackIndex = 0;
     let audioRequest = 0;
@@ -908,7 +915,7 @@
     document.getElementById('start-without-location').addEventListener('click',()=>startApp(false));
     document.getElementById('withdraw-agreement').addEventListener('click',()=>{pendingAudioPoints.length=0;appStarted=false;locationEnabled=false;if(gpsTimer!==null)clearInterval(gpsTimer);gpsTimer=null;stopGps();gpsPosition=null;audioRequest++;playingPoint=null;stopAudio.pause();stopAudio.removeAttribute('src');stopAudio.load();removeAcceptance();location.reload();});
     function enableLocation(){if(!appStarted||!acceptedAgreement)return;if(!locationEnabled&&!window.confirm('Разрешить аудиогиду определять ваше местоположение для выбора остановок и отображения позиции на Яндекс Картах?'))return;locationEnabled=true;saveLocationChoice(true);isAutoMode=true;centerOnLocation=true;followStarted=false;syncAgreement();startGps(true);}
-    function disableLocation(){pendingAudioPoints.length=0;locationEnabled=false;saveLocationChoice(false);stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}
+    function disableLocation(){pendingAudioPoints.length=0;automaticVisited.clear();locationEnabled=false;saveLocationChoice(false);stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}
     locationToggle.addEventListener('click',()=>locationEnabled?disableLocation():enableLocation());
     function startApp(useLocation, userInitiated = true){
         if(appStarted||!acceptedAgreement)return;
@@ -1009,6 +1016,7 @@
         centerOnLocation = false;
         currentIndex = index;
         pendingAudioPoints.length = 0;
+        automaticVisited.clear();
         autoAudioPoint = null;
         updateUI(true);
         const point = POINTS[index];
@@ -1198,10 +1206,25 @@
         return nearestIdx;
     }
 
+    function updateAudioRecovery() {
+        audioRecovery.hidden = !playingPoint || !stopAudio.error;
+        audioSkip.hidden = !playingPoint || (!pendingAudioPoints.length &&
+            playingTrackIndex + 1 >= STOP_AUDIO[playingPoint.num].length);
+    }
+
     function showAudioError(message) {
         audioError.textContent = message;
         audioError.hidden = false;
+        updateAudioRecovery();
     }
+
+    document.getElementById('audio-retry').addEventListener('click', () => {
+        if (playingPoint && stopAudio.error) playAudioTrack(playingPoint, playingTrackIndex);
+    });
+
+    audioSkip.addEventListener('click', () => {
+        if (playingPoint && stopAudio.error) advanceAudio();
+    });
 
     stopAudio.addEventListener('error', () => {
         if (playingPoint && stopAudio.error) {
@@ -1211,15 +1234,20 @@
 
     stopAudio.addEventListener('playing', () => {
         audioError.hidden = true;
+        updateAudioRecovery();
     });
 
-    stopAudio.addEventListener('ended', () => {
-        if (!playingPoint || !stopAudio.ended) return;
+    function advanceAudio() {
+        if (!playingPoint) return;
         if (playingTrackIndex + 1 < STOP_AUDIO[playingPoint.num].length) {
             playAudioTrack(playingPoint, playingTrackIndex + 1);
         } else if (appStarted && locationEnabled && isAutoMode && pendingAudioPoints.length) {
             playAudioTrack(pendingAudioPoints.shift(), 0);
         }
+    }
+
+    stopAudio.addEventListener('ended', () => {
+        if (stopAudio.ended) advanceAudio();
     });
 
     function resumeAudio() {
@@ -1248,6 +1276,7 @@
         audioPlayer.hidden = false;
         updateAudioTitle();
         stopAudio.src = track.path.split('/').map(encodeURIComponent).join('/');
+        audioRecovery.hidden = true;
         resumeAudio();
     }
 
@@ -1260,6 +1289,7 @@
         stopAudio.load();
         audioPlayer.hidden = true;
         audioError.hidden = true;
+        audioRecovery.hidden = true;
     }
 
     function updateAutomaticAudio(lat, lng) {
@@ -1267,18 +1297,17 @@
             autoAudioPoint = null;
         }
         const point = POINTS[currentIndex];
-        if (point === autoAudioPoint || !STOP_AUDIO[point.num] ||
+        if (point === autoAudioPoint || automaticVisited.has(point.num) || !STOP_AUDIO[point.num] ||
             getDistance(lat, lng, point.lat, point.lng) > AUDIO_START_RADIUS) return;
 
         autoAudioPoint = point;
-        // Keep the current story intact. Arrivals are queued once, in encounter order.
+        automaticVisited.add(point.num);
+        // Keep the current story intact, including a paused or failed story.
+        // On a media error the listener can retry or explicitly skip.
         if (point === playingPoint || pendingAudioPoints.includes(point)) return;
-        if (playingPoint && !stopAudio.ended && !stopAudio.error) {
-            pendingAudioPoints.push(point);
-            return;
-        }
         pendingAudioPoints.push(point);
-        playAudioTrack(pendingAudioPoints.shift(), 0);
+        if (!playingPoint || stopAudio.ended) playAudioTrack(pendingAudioPoints.shift(), 0);
+        else updateAudioRecovery();
     }
 
     function updatePhotoPopup(lat, lng) {
