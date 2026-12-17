@@ -12,7 +12,7 @@ async function run(name, engine) {
     await context.route('https://api-maps.yandex.ru/**', route => { mapRequests++; return route.abort(); });
     await page.goto(base);
     await page.locator('#accept-agreement').click();
-    await page.locator('#start-without-location').click();
+    await page.locator('#start-without-map').click();
     await page.locator('#stop-select').waitFor();
     assert.equal(await page.locator('#stop-select option').count(),27);
     assert.equal(await page.locator('#stop-select option').first().getAttribute('value'),'8');
@@ -61,7 +61,6 @@ async function run(name, engine) {
     await optIn.route('https://api-maps.yandex.ru/**', route => { optInRequests++; return route.abort(); });
     await p.goto(base);
     await p.locator('#accept-agreement').click();
-    await p.locator('#initial-map-consent').check();
     assert.equal(optInRequests,0);
     const request = p.waitForRequest(r => r.url().startsWith('https://api-maps.yandex.ru/'));
     await p.locator('#start-without-location').click();
@@ -69,11 +68,16 @@ async function run(name, engine) {
     assert.equal(await p.evaluate(() => localStorage.getItem('343e-map-consent-v1')),'yes');
     assert(!(await p.locator('#map-consent').isVisible()));
     assert(!(await p.locator('#map-choice').isVisible()));
+    const nextRequest = p.waitForRequest(r => r.url().startsWith('https://api-maps.yandex.ru/'));
+    await p.reload();
+    await nextRequest;
+    assert(!(await p.locator('#map-consent').isVisible()));
     await p.locator('#btn-settings').click();
     await p.locator('#map-settings-toggle').click();
     await p.locator('#stop-select').waitFor();
-    assert.equal(await p.evaluate(() => localStorage.getItem('343e-map-consent-v1')),null);
+    assert.equal(await p.evaluate(() => localStorage.getItem('343e-map-consent-v1')),'no');
     assert(await p.locator('#map-choice').isVisible());
+    assert(!(await p.locator('#map-legacy-choice').isVisible()));
     await optIn.close();
   } finally { await browser.close(); }
 }
