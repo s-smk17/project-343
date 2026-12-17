@@ -2,10 +2,10 @@
 // Deliberately cache only the versioned app shell and factual stop catalogue.
 // Never intercept Yandex, GTFS route geometry, audio or photos until their rights are confirmed.
 const CACHE_PREFIX = '343e-shell-';
-const CACHE = CACHE_PREFIX + 'v42';
+const CACHE = CACHE_PREFIX + 'v43';
 const SCOPE = self.registration.scope;
 const url = path => new URL(path, SCOPE).href;
-const SHELL = ['./index.html','./css/app.css?v=42','./js/theme.js?v=42','./js/stops.js?v=42','./js/app.js?v=42','./js/pwa.js?v=42','./manifest.webmanifest','./icons/icon-192.png','./icons/icon-512.png','./privacy.html','./terms.html'];
+const SHELL = ['./index.html','./web/css/app.css?v=43','./web/js/theme.js?v=43','./web/js/stops.js?v=43','./web/js/app.js?v=43','./web/js/pwa.js?v=43','./manifest.webmanifest','./web/icons/icon-192.png','./web/icons/icon-512.png','./privacy.html','./terms.html'];
 const ALLOWED = new Set(SHELL.map(url));
 self.addEventListener('install', event => {
     event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(path => new Request(url(path), {cache:'reload'})))));

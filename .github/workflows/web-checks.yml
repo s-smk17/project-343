@@ -4,12 +4,12 @@ on:
     branches: [main]
     paths:
       - index.html
-      - 'js/**'
-      - 'css/**'
-      - 'icons/**'
+      - 'web/js/**'
+      - 'web/css/**'
+      - 'web/icons/**'
       - manifest.webmanifest
       - sw.js
-      - 'tests/**'
+      - 'web/tests/**'
       - '.github/workflows/web-checks.yml'
   workflow_dispatch:
 permissions:
@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - run: node tests/catalog.cjs
+      - run: node web/tests/catalog.cjs
       - run: npm install --no-save --ignore-scripts playwright@1.56.1
       - run: npx playwright install --with-deps chromium webkit
       - name: Browser smoke tests
@@ -31,4 +31,4 @@ jobs:
           server=$!
           trap 'kill "$server" || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8000/ >/dev/null && break; sleep 1; done
-          node tests/web-smoke.cjs
+          node web/tests/web-smoke.cjs

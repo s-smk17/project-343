@@ -6,8 +6,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-data = (ROOT / "js/stops.js").read_text(encoding="utf-8")
+ROOT = Path(__file__).resolve().parents[2]
+data = (ROOT / "web/js/stops.js").read_text(encoding="utf-8")
 block = re.search(r"const STOPS = (\[[\s\S]*?\n\]);", data)
 if not block:
     raise SystemExit("Cannot locate STOPS")

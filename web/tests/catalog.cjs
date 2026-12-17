@@ -1,6 +1,6 @@
 const fs=require('node:fs');const vm=require('node:vm');const assert=require('node:assert/strict');
 const path=require('node:path');
-const src=fs.readFileSync('js/stops.js','utf8');
+const src=fs.readFileSync('web/js/stops.js','utf8');
 const stops=vm.runInNewContext(src+'\nSTOPS');
 assert.equal(stops.length,new Set(stops.map(p=>p.num)).size);
 const check=(relative)=>{const file=path.resolve(relative);assert(file.startsWith(process.cwd()+path.sep));assert(fs.statSync(file).size>1000,relative);};

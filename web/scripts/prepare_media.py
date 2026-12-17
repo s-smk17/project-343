@@ -7,8 +7,8 @@ import shutil
 import subprocess
 import tempfile
 from pathlib import Path
-ROOT = Path(__file__).resolve().parents[1]
-stops = json.loads(re.search(r"const STOPS = (\[[\s\S]*?\n\]);", (ROOT / "js/stops.js").read_text(encoding="utf-8")).group(1))
+ROOT = Path(__file__).resolve().parents[2]
+stops = json.loads(re.search(r"const STOPS = (\[[\s\S]*?\n\]);", (ROOT / "web/js/stops.js").read_text(encoding="utf-8")).group(1))
 out = Path(tempfile.mkdtemp(prefix="343e-media-"))
 rows = []
 assets = sorted({t["path"] for p in stops for t in p["tracks"]} | {"pic/"+t["file"] for p in stops for t in p["photos"]})
