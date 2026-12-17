@@ -7,13 +7,15 @@ import subprocess
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-html = (ROOT / "index.html").read_text(encoding="utf-8")
-block = re.search(r"const STOP_AUDIO = \{([\s\S]*?)\n    \};", html)
-points = re.search(r"const POINTS = \[([\s\S]*?)\n    \];", html)
-if not block or not points:
-    raise SystemExit("Cannot locate STOP_AUDIO or POINTS")
-entries = re.findall(r'"([\d.]+)"\s*:\s*\[([^\]]*)\]', block.group(1))
-point_ids = re.findall(r'num:\s*"([\d.]+)"', points.group(1))
+data = (ROOT / "js/stops.js").read_text(encoding="utf-8")
+block = re.search(r"const STOPS = (\[[\s\S]*?\n\]);", data)
+if not block:
+    raise SystemExit("Cannot locate STOPS")
+stops = json.loads(block.group(1))
+point_ids = [p["num"] for p in stops]
+if len(point_ids) != len(set(point_ids)):
+    raise SystemExit("Duplicate point ID")
+entries = [(p["num"], p["tracks"]) for p in stops if p["tracks"]]
 mapped = [num for num, _ in entries]
 if len(mapped) != len(set(mapped)):
     raise SystemExit("Duplicate STOP_AUDIO point ID")
@@ -27,7 +29,7 @@ errors = []
 warnings = []
 checked = 0
 for num, entry in entries:
-    paths = re.findall(r'path:\s*"([^"]+)"', entry)
+    paths = [track["path"] for track in entry]
     if not paths:
         errors.append(f"{num}: empty track list")
     for relative in paths:
