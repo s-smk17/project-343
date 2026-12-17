@@ -18,13 +18,18 @@ async function run(name, engine) {
     assert.equal(mapRequests,0,'Map loaded before consent');
     await page.locator('#stop-select').selectOption('5');
     assert(await page.locator('#stop-no-audio').isVisible());
+    await page.locator('#stop-select').selectOption('18');
+    assert(await page.locator('#stop-no-audio').isVisible());
+    assert(await page.locator('#stop-play').isDisabled());
     await page.locator('#stop-select').selectOption('4');
     assert.equal(await page.locator('#stop-select').inputValue(),'4');
     assert(await page.locator('#audio-player').isVisible());
     assert.match(await page.locator('#stop-audio').getAttribute('src'),/04%20/);
-    await page.locator('#map-enable').click();
+    await page.locator('#btn-settings').click();
+    await page.locator('#map-settings-toggle').click();
     assert(await page.locator('#map-consent').isVisible());
     await page.locator('#map-consent form button').click();
+    await page.locator('#settings form button').click();
     assert.equal(mapRequests,0,'Map loaded after decline');
     await page.reload();
     await page.locator('#stop-select').waitFor();
@@ -48,6 +53,26 @@ async function run(name, engine) {
     assert.deepEqual(errors,[]);
     console.log(name + ': manual selection, missing audio, map consent/decline, reload, withdrawal OK');
     await context.close();
+    const optIn = await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'allow'});
+    const p = await optIn.newPage();
+    let optInRequests = 0;
+    await optIn.route('https://api-maps.yandex.ru/**', route => { optInRequests++; return route.abort(); });
+    await p.goto(base);
+    await p.locator('#accept-agreement').click();
+    await p.locator('#initial-map-consent').check();
+    assert.equal(optInRequests,0);
+    const request = p.waitForRequest(r => r.url().startsWith('https://api-maps.yandex.ru/'));
+    await p.locator('#start-without-location').click();
+    await request;
+    assert.equal(await p.evaluate(() => localStorage.getItem('343e-map-consent-v1')),'yes');
+    assert(!(await p.locator('#map-consent').isVisible()));
+    assert(!(await p.locator('#map-choice').isVisible()));
+    await p.locator('#btn-settings').click();
+    await p.locator('#map-settings-toggle').click();
+    await p.locator('#stop-select').waitFor();
+    assert.equal(await p.evaluate(() => localStorage.getItem('343e-map-consent-v1')),null);
+    assert(await p.locator('#map-choice').isVisible());
+    await optIn.close();
   } finally { await browser.close(); }
 }
 (async () => { await run('chromium',chromium); await run('webkit',webkit); })().catch(error => {console.error(error);process.exitCode=1;});

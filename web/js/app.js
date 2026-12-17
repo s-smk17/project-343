@@ -75,7 +75,10 @@
     function saveMapConsent(value) { mapConsent = value; try { if(value) localStorage.setItem(mapConsentKey,'yes'); else localStorage.removeItem(mapConsentKey); } catch {} }
     function syncMapChoice() { document.getElementById('map-choice').hidden = mapConsent; document.getElementById('map-settings-toggle').textContent = mapConsent ? 'Отключить карту и отозвать согласие' : 'Включить карту'; }
     function openMapConsent() { document.getElementById('map-consent').showModal(); }
-    document.getElementById('map-enable').addEventListener('click',openMapConsent);
+    function startWithPreferences(useLocation) {
+        saveMapConsent(document.getElementById('initial-map-consent').checked);
+        startApp(useLocation);
+    }
     document.getElementById('map-settings-toggle').addEventListener('click',()=>{ if(mapConsent){ saveMapConsent(false); location.reload(); } else openMapConsent(); });
     document.getElementById('map-accept').addEventListener('click',()=>{ if(!appStarted || !acceptedAgreement) return; saveMapConsent(true); document.getElementById('map-consent').close(); syncMapChoice(); loadMap(); });
     let userPlacemark = null;
@@ -192,7 +195,7 @@
     let acceptedAgreement=null;
     const wasWithdrawn=location.hash==='#agreement-withdrawn';
     try { if(!wasWithdrawn){const saved=JSON.parse(localStorage.getItem(agreementKey)||'null'); if(saved && saved.revision===agreementRevision && typeof saved.acceptedAt==='string' && Number.isFinite(Date.parse(saved.acceptedAt))) acceptedAgreement=saved;} } catch {}
-    function showWelcomeStep(id){for(const step of ['terms-step','location-step','declined-step']) document.getElementById(step).hidden=step!==id;}
+    function showWelcomeStep(id){for(const step of ['terms-step','location-step','declined-step']) document.getElementById(step).hidden=step!==id; if(id==='location-step') document.getElementById('initial-map-consent').checked=mapConsent;}
     function syncAgreement(){
         settingsAgreementStatus.textContent=acceptedAgreement?'Условия приняты: '+new Date(acceptedAgreement.acceptedAt).toLocaleString('ru-RU'):'Условия не приняты.';
         locationStatus.textContent=locationEnabled?'Геолокация включена.':'Геолокация отключена.';
@@ -217,8 +220,8 @@
     document.getElementById('decline-agreement').addEventListener('click',declineAgreement);
     document.getElementById('cancel-start').addEventListener('click',declineAgreement);
     document.getElementById('review-agreement').addEventListener('click',()=>showWelcomeStep('terms-step'));
-    document.getElementById('start-with-location').addEventListener('click',()=>startApp(true));
-    document.getElementById('start-without-location').addEventListener('click',()=>startApp(false));
+    document.getElementById('start-with-location').addEventListener('click',()=>startWithPreferences(true));
+    document.getElementById('start-without-location').addEventListener('click',()=>startWithPreferences(false));
     document.getElementById('withdraw-agreement').addEventListener('click',()=>{pendingAudioPoints.length=0;appStarted=false;locationEnabled=false;if(gpsTimer!==null)clearInterval(gpsTimer);gpsTimer=null;stopGps();gpsPosition=null;audioRequest++;playingPoint=null;stopAudio.pause();stopAudio.removeAttribute('src');stopAudio.load();removeAcceptance();location.reload();});
     function enableLocation(){if(!appStarted||!acceptedAgreement)return;if(!locationEnabled&&!window.confirm('Разрешить аудиогиду определять ваше местоположение для выбора остановок и отображения позиции на Яндекс Картах?'))return;locationEnabled=true;saveLocationChoice(true);isAutoMode=true;centerOnLocation=true;followStarted=false;syncAgreement();startGps(true);}
     function disableLocation(){pendingAudioPoints.length=0;automaticVisited.clear();locationEnabled=false;saveLocationChoice(false);stopGps();gpsPosition=null;autoAudioPoint=null;gpsBlocked=true;gpsError='Геолокация отключена. Выбирайте остановки вручную.';if(userPlacemark&&map){map.geoObjects.remove(userPlacemark);userPlacemark=null;}syncAgreement();refreshLocation();}

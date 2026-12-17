@@ -13,8 +13,8 @@
     <!-- ВСТАВЬТЕ СВОЙ API-КЛЮЧ ЯНДЕКСА -->
     <meta id="maps-api" data-src="https://api-maps.yandex.ru/2.1/?apikey=ВАШ_API_КЛЮЧ&lang=ru_RU">
 
-    <script src="./web/js/theme.js?v=43"></script>
-    <link rel="stylesheet" href="./web/css/app.css?v=43">
+    <script src="./web/js/theme.js?v=44"></script>
+    <link rel="stylesheet" href="./web/css/app.css?v=44">
 </head>
 <body>
 <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -44,6 +44,7 @@
 <section id="location-step" hidden aria-labelledby="location-step-title">
 <h2 id="location-step-title">Местоположение</h2>
 <p>Разрешите определять ваше местоположение для выбора ближайшей остановки и автоматического запуска аудио. Координаты не записываются в историю сайта; картографический сервис может получать данные при отображении позиции.</p>
+<div class="welcome-map-option"><label class="agreement-check"><input id="initial-map-consent" type="checkbox"> <span>Включить Яндекс Карты. Согласен на сбор, передачу и хранение Яндексом IP-адреса, идентификатора устройства и, при включённом GPS, сведений о местоположении.</span></label><p class="welcome-note"><a href="https://yandex.ru/legal/maps_api/ru/" target="_blank" rel="noopener">Условия API</a> · <a href="./privacy.html" target="_blank" rel="noopener">Конфиденциальность</a>. Выбор сохраняется; изменить его можно в настройках.</p></div>
 <button id="start-with-location" class="welcome-primary" type="button">Разрешить геолокацию</button>
 <button id="start-without-location" class="welcome-secondary" type="button">Продолжить без геолокации</button>
 <button class="welcome-link" type="button" data-open-legal>Условия и конфиденциальность</button>
@@ -62,7 +63,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div id="map-message" hidden>Карта не загрузилась. Проверьте интернет. Остановки доступны вручную.</div>
-        <div id="map-choice" hidden><p>Карта отключена. Аудиогид доступен без неё.</p><button id="map-enable" class="welcome-secondary" type="button">Включить Яндекс Карты</button></div>
+        <div id="map-choice" hidden><p>Карта отключена. Включить её можно в настройках.</p></div>
         <div id="gps-status" class="gps-status searching">
             <span id="gps-icon"></span>
             <span id="gps-label">Поиск геолокации</span>
@@ -143,7 +144,7 @@
     </section>
     <section class="agreement-settings"><h3>Яндекс Карты</h3><button id="map-settings-toggle" class="welcome-secondary" type="button">Включить карту</button><p><a href="./privacy.html" target="_blank" rel="noopener">Уведомление о конфиденциальности</a></p></section>
     <section class="agreement-settings"><h3>Установка и автономная работа</h3><button id="pwa-install" class="welcome-secondary" type="button" hidden>Установить аудиогид</button><p id="pwa-hint">Установить можно через меню браузера или «Поделиться → На экран Домой» в Safari.</p><p id="offline-status" role="status">Проверяем доступность автономного интерфейса…</p><p>Офлайн-карта не предоставляется. Загрузка фото и аудио для офлайн-прослушивания откроется после проверки прав.</p></section>
-    <p class="version-tag">Версия V43 · 17.12.2026</p>
+    <p class="version-tag">Версия V44 · 17.12.2026</p>
 </dialog>
 
 <dialog id="map-consent" aria-labelledby="map-consent-title"><h2 id="map-consent-title">Использование Яндекс Карт</h2><p>Для загрузки карты Яндекс может собирать, передавать на свои серверы и хранить IP-адрес, идентификатор устройства и, если включена геолокация, сведения о местоположении. <a href="https://yandex.ru/legal/maps_api/ru/" target="_blank" rel="noopener">Условия API</a> · <a href="https://yandex.ru/legal/confidential/ru/" target="_blank" rel="noopener">Политика Яндекса</a>.</p><p>Карта необязательна. Согласие можно отозвать в настройках; без карты остаются остановки и аудио.</p><button id="map-accept" class="welcome-primary" type="button">Согласен на передачу и обработку данных Яндексом</button><form method="dialog"><button class="welcome-secondary" type="submit">Продолжить без карты</button></form></dialog>
@@ -207,9 +208,9 @@
     </div>
 </dialog>
 
-<script src="./web/js/stops.js?v=43"></script>
+<script src="./web/js/stops.js?v=44"></script>
 <script src="./web/js/route.js"></script>
-<script src="./web/js/app.js?v=43"></script>
-<script src="./web/js/pwa.js?v=43"></script>
+<script src="./web/js/app.js?v=44"></script>
+<script src="./web/js/pwa.js?v=44"></script>
 </body>
 </html>
