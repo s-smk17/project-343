@@ -26,8 +26,8 @@
 
 
 
-    const DEFAULT_LAT = 59.841925; 
-    const DEFAULT_LNG = 30.251472;
+    const DEFAULT_LAT = POINTS[0].lat; 
+    const DEFAULT_LNG = POINTS[0].lng;
     const PRECISE_ACCURACY = 75;
     const AUDIO_START_RADIUS = 100;
     const AUDIO_RESET_RADIUS = 150;

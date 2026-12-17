@@ -14,17 +14,19 @@ async function run(name, engine) {
     await page.locator('#accept-agreement').click();
     await page.locator('#start-without-location').click();
     await page.locator('#stop-select').waitFor();
-    assert.equal(await page.locator('#stop-select option').count(),34);
+    assert.equal(await page.locator('#stop-select option').count(),27);
+    assert.equal(await page.locator('#stop-select option').first().getAttribute('value'),'8');
+    assert.equal(await page.locator('#stop-select option[value="7"]').count(),0);
     assert.equal(mapRequests,0,'Map loaded before consent');
-    await page.locator('#stop-select').selectOption('5');
+    await page.locator('#stop-select').selectOption('10');
     assert(await page.locator('#stop-no-audio').isVisible());
     await page.locator('#stop-select').selectOption('18');
     assert(await page.locator('#stop-no-audio').isVisible());
     assert(await page.locator('#stop-play').isDisabled());
-    await page.locator('#stop-select').selectOption('4');
-    assert.equal(await page.locator('#stop-select').inputValue(),'4');
+    await page.locator('#stop-select').selectOption('8');
+    assert.equal(await page.locator('#stop-select').inputValue(),'8');
     assert(await page.locator('#audio-player').isVisible());
-    assert.match(await page.locator('#stop-audio').getAttribute('src'),/04%20/);
+    assert.match(await page.locator('#stop-audio').getAttribute('src'),/08%20/);
     await page.locator('#btn-settings').click();
     await page.locator('#map-settings-toggle').click();
     assert(await page.locator('#map-consent').isVisible());
@@ -41,7 +43,7 @@ async function run(name, engine) {
       await page.reload({waitUntil:'domcontentloaded'});
       await page.locator('#stop-select').waitFor();
       assert(await page.locator('#offline-banner').isVisible());
-      await page.locator('#stop-select').selectOption('5');
+      await page.locator('#stop-select').selectOption('10');
       assert(await page.locator('#stop-no-audio').isVisible());
       await context.setOffline(false);
     }
